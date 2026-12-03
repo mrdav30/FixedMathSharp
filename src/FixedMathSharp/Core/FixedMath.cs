@@ -107,6 +107,21 @@ public static partial class FixedMath
 
     #region FixedMath Operations
 
+    /// <summary>Compares the exact products of two pairs of unsigned 64-bit integers.</summary>
+    /// <param name="leftFirst">First factor of the left product.</param>
+    /// <param name="leftSecond">Second factor of the left product.</param>
+    /// <param name="rightFirst">First factor of the right product.</param>
+    /// <param name="rightSecond">Second factor of the right product.</param>
+    /// <returns>A negative value if the left product is smaller, zero if the products are equal,
+    /// or a positive value if the left product is larger. The comparison retains all 128 product bits.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int CompareUnsignedProducts(ulong leftFirst, ulong leftSecond, ulong rightFirst, ulong rightSecond)
+    {
+        Fixed64.Multiply64To128(leftFirst, leftSecond, out ulong leftHigh, out ulong leftLow);
+        Fixed64.Multiply64To128(rightFirst, rightSecond, out ulong rightHigh, out ulong rightLow);
+        return leftHigh == rightHigh ? leftLow.CompareTo(rightLow) : leftHigh.CompareTo(rightHigh);
+    }
+
     /// <summary>
     /// Produces a value with the magnitude of the first argument and the sign of the second argument.
     /// </summary>

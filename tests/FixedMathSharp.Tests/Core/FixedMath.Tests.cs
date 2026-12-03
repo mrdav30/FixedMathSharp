@@ -6,6 +6,25 @@ namespace FixedMathSharp.Tests;
 
 public class FixedMathTests
 {
+    [Theory]
+    [InlineData(0UL, ulong.MaxValue, 0UL, 0UL)]
+    [InlineData(ulong.MaxValue, 0UL, 1UL, 1UL)]
+    [InlineData(1UL << 63, 2UL, ulong.MaxValue, 1UL)]
+    [InlineData(1UL << 63, 2UL, (1UL << 63) + 1, 2UL)]
+    [InlineData(ulong.MaxValue, 1UL, 1UL << 63, 1UL)]
+    [InlineData(ulong.MaxValue - 1, ulong.MaxValue, ulong.MaxValue, ulong.MaxValue - 1)]
+    [InlineData(ulong.MaxValue, ulong.MaxValue, ulong.MaxValue - 1, ulong.MaxValue)]
+    public void CompareUnsignedProducts_OrdersFullWidthProducts(
+        ulong leftFirst, ulong leftSecond, ulong rightFirst, ulong rightSecond)
+    {
+        BigInteger left = (BigInteger)leftFirst * leftSecond;
+        BigInteger right = (BigInteger)rightFirst * rightSecond;
+        int expected = left.CompareTo(right);
+
+        Assert.Equal(expected, Math.Sign(FixedMath.CompareUnsignedProducts(leftFirst, leftSecond, rightFirst, rightSecond)));
+        Assert.Equal(-expected, Math.Sign(FixedMath.CompareUnsignedProducts(rightFirst, rightSecond, leftFirst, leftSecond)));
+    }
+
     #region Test: CopySign Method
 
     [Fact]

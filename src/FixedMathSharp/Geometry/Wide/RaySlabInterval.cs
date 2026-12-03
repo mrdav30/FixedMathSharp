@@ -68,9 +68,6 @@ internal struct RaySlabInterval
         if (left.Direction == right.Direction)
             return left.Delta.CompareTo(right.Delta);
 
-        // Nonnegative endpoint differences fit in 64 bits, so both cross-products fit in 128.
-        Fixed64.Multiply64To128(left.Delta, right.Direction, out ulong leftHigh, out ulong leftLow);
-        Fixed64.Multiply64To128(right.Delta, left.Direction, out ulong rightHigh, out ulong rightLow);
-        return WideArithmetic.CompareUnsigned(0, leftHigh, leftLow, 0, rightHigh, rightLow);
+        return FixedMath.CompareUnsignedProducts(left.Delta, right.Direction, right.Delta, left.Direction);
     }
 }

@@ -37,6 +37,12 @@ Wide arithmetic also prevents premature rounding. A small product may round to
 zero as a standalone `Fixed64` even when a later division would restore a
 representable raw unit.
 
+To order two products, use `Fixed64.CompareProducts` for fixed-point factors
+or `FixedMath.CompareUnsignedProducts` for unsigned 64-bit integers. For
+example, when `b` and `d` are positive, `FixedMath.CompareUnsignedProducts(a, d, c, b)`
+orders the fractions `a/b` and `c/d` exactly. A negative result places
+`a/b` first, even when either cross-product exceeds `ulong.MaxValue`.
+
 ## Pick the contract you mean
 
 | API shape                        | What happens                                                                              | Use it when...                                           |
