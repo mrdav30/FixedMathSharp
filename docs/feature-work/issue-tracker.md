@@ -1,51 +1,34 @@
 # Feature Work Issue Tracker
 
-## Purpose
+Track correctness, determinism, API, documentation, and tooling issues outside
+active plans. File measured performance and allocation signals in the
+[benchmark backlog](benchmark-signal-hardening-backlog.md).
 
-This document tracks active correctness, determinism, API, documentation, build,
-and tooling issues that fall outside an active implementation plan, and indexes
-their verified resolutions or documented investigation closures.
+## Intake rules
 
-Measured performance and allocation concerns belong in
-[`benchmark-signal-hardening-backlog.md`](benchmark-signal-hardening-backlog.md).
-Work that requires staged implementation belongs in a focused feature-work plan.
+- Assign the next issue ID. Order active issues by priority (Critical, High,
+  Medium, Low), then oldest first. Preserve IDs through closure.
+- Record the affected contract and impact, revision and environment, and a
+  minimal failing test, input, or portable reproduction command. Use tracked
+  evidence so a future reader can continue without ignored artifacts.
+- Name the smallest next action and link any active implementation plan.
+- On closure, retain the ID, date, outcome, and verification or reopening
+  criteria. Distinguish fixes, mitigations, and unreproduced investigations.
+  Verify release status separately before recording it.
 
-## Tracker Rules
+<a id="active-issues"></a>
 
-- Add unresolved concerns with concrete evidence to `Active Issues`. Include the
-  affected area, reproducer, source revision, impact, priority and next action.
-- Use repository-relative paths and portable commands. Do not record
-  developer-specific drive letters, home directories or dependency locations.
-- Keep active entries self-contained. Ignored artifacts are supplemental;
-  reproducing or continuing an issue must not require their survival.
-- Link an active implementation plan instead of duplicating its task details.
-- After verification, replace the active entry with a compact `Resolved Issues`
-  row: the same ID, resolution/closure date, brief outcome and an evidence link.
-  Keep brief resolutions self-contained with essential root cause and validation
-  context. Larger investigations can link an existing completion record,
-  regression or fix commit; ignored artifacts remain supplemental.
-- Distinguish verified fixes, mitigations and investigations closed without a
-  reproduced defect. A closed investigation does not establish a runtime fix or
-  an attributed cause; preserve its limits and recurrence guidance in the
-  record.
-- Resolved means verified in source or closed by documented decision, not
-  released. Add release/version claims only when separately confirmed.
-- Preserve every assigned ID through closure; never delete or reuse it. Retain
-  prior evidence when new findings change an issue's status. Unknown historical
-  IDs stay reserved rather than acquiring an inferred cause.
-
-## Active Issues
+## Active queue
 
 **Next issue ID:** `FMS-Issue-046`
 
-None.
+No active issues.
 
-## Resolved Issues
+<a id="resolved-issues"></a>
 
-Historical rows come from committed tracker entries and linked completion
-records. Dates reflect recorded resolution/closure, which can precede the commit
-date. Evidence describes verification at closure; it does not claim a fresh
-rerun or package release.
+## Resolved
+
+Dates and linked evidence reflect each investigation at closure.
 
 <a id="fms-issue-045--debug-whole-hull-assertion-conflicts-with-incomplete-topology-rejection-test"></a>
 <a id="fms-issue-041-fixed-point-rounding-and-vector-or-quaternion-edge-behavior"></a>
@@ -135,23 +118,16 @@ assign it to an unrelated closed diagnostic.
   branch and executable-method coverage. All 184 `Debug.Assert` sites executed
   in the baseline; partial predicate coverage did not identify unhit assertions.
   CI and coverage acceptance remain Release/ReleaseLean.
-- **Supplemental evidence:** Detailed captures and the investigation report are
-  ignored artifacts under `artifacts/rca-045`. No standalone tracked plan is
-  required for this resolution. Hosted CI/ARM64, released consumer packages and
-  throughput benchmarks were not rerun.
+- **Reopen when:** The raw incomplete-topology query asserts, reports a contact,
+  or leaves stale output, or the warmed box query allocates again.
 
-## Issue Template
+## Issue template
 
 ```markdown
-### FMS-Issue-###: Concise title
+### FMS-Issue-### — Concise title
 
-- **Status:** Needs reproduction | Confirmed | Planned | Deferred
-- **Priority:** Critical | High | Medium | Low
-- **Affected area:** Public API, source owner, package, build, or documentation
-- **Evidence:** Minimal reproduction, failing test, or portable command
-- **Impact:** Observable correctness, determinism, usability, or tooling risk
-- **Next action:** The smallest useful investigation or implementation step
+- **Priority and status:** Critical | High | Medium | Low, with current state
+- **Impact:** Affected API or workflow and observable effect
+- **Evidence and reproduction:** Revision, environment, inputs, and command
+- **Next action:** Smallest useful investigation or fix
 ```
-
-When adding an issue, use the next ID and increment the field above. Never reuse
-an ID that appears in a completed plan or repository history.

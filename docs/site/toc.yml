@@ -20,6 +20,8 @@ items:
         href: guides/diagnostics-formatting.md
       - name: Technical Overview
         href: guides/overview.md
+      - name: Record Hashes and Simulation Time
+        href: guides/chronicler.md
   - name: API Reference
     href: obj/api/
     homepage: obj/api/FixedMathSharp.yml

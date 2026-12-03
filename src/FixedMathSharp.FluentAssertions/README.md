@@ -1,17 +1,17 @@
-# FixedMathSharp.FluentAssertions
+# Fixed-point assertions
 
-`FixedMathSharp.FluentAssertions` adds readable FluentAssertions checks for
-FixedMathSharp scalar, vector, quaternion, and matrix values.
+Write readable assertions for fixed-point tests. Check scalars, 2D and 3D
+vectors, quaternions, and matrices with explicit numeric tolerances.
 
 ## Install
 
-```bash
-dotnet add package FixedMathSharp.FluentAssertions
-```
+| Profile  | .NET CLI                                                  |
+| -------- | --------------------------------------------------------- |
+| Standard | `dotnet add package FixedMathSharp.FluentAssertions`      |
+| Lean     | `dotnet add package FixedMathSharp.FluentAssertions.Lean` |
 
-Use
-[`FixedMathSharp.FluentAssertions.Lean`](https://www.nuget.org/packages/FixedMathSharp.FluentAssertions.Lean)
-when your tests reference `FixedMathSharp.Lean`.
+Match the assertions profile to the core math package your tests use. Both
+variants target .NET Standard 2.1 and .NET 10.
 
 ## Example
 
@@ -19,40 +19,17 @@ when your tests reference `FixedMathSharp.Lean`.
 using FixedMathSharp;
 using FixedMathSharp.Assertions;
 
-Fixed64 actual = Fixed64.FromDecimal(1.2501m);
-Fixed64 expected = Fixed64.FromDecimal(1.25m);
-
+var actual = Fixed64.FromDecimal(1.2501m);
+var expected = Fixed64.FromDecimal(1.25m);
+var tolerance = Fixed64.FromDecimal(0.001m);
 actual.Should().BeApproximately(
-    expected,
-    Fixed64.FromDecimal(0.001m));
-
-FixedQuaternion rotation = FixedQuaternion.FromAxisAngle(
-    Vector3d.Up,
-    Fixed64.HalfPi);
-
-rotation.Should().BeNormalized();
-
-Fixed4x4 matrix = Fixed4x4.ScaleRotateTranslate(
-    new Vector3d(1, 2, 3),
-    rotation,
-    new Vector3d(2, 2, 2));
-
-matrix.Should().HaveTranslationApproximately(new Vector3d(1, 2, 3));
-matrix.Should().HaveRotationApproximately(rotation);
-matrix.Should().HaveScaleApproximately(new Vector3d(2, 2, 2));
+    expected, tolerance);
 ```
 
-Approximate assertions use `Fixed64.Epsilon` when no tolerance is supplied. Pass
-an explicit tolerance when the expected error budget is part of the test.
+Use a tolerance that matches the operation's error budget. Approximate
+assertions that accept an omitted tolerance use `Fixed64.Epsilon`.
 
-The package includes assertions for:
-
-- `Fixed64`
-- `Vector2d` and `Vector3d`
-- `FixedQuaternion`
-- `Fixed3x3` and `Fixed4x4`
-
-See the
-[main FixedMathSharp repository](https://github.com/mrdav30/FixedMathSharp) and
-[API reference](https://mrdav30.github.io/FixedMathSharp/api/FixedMathSharp.html)
-for the numeric contracts behind these assertions.
+- [Getting started](https://mrdav30.github.io/FixedMathSharp/guides/getting-started.html)
+- [Assertions API reference](https://mrdav30.github.io/FixedMathSharp/api/FixedMathSharp.Assertions.html)
+- [Fixed64 representation guide](https://mrdav30.github.io/FixedMathSharp/guides/fixed64-representation.html)
+- [MIT License](https://github.com/mrdav30/FixedMathSharp/blob/main/LICENSE)

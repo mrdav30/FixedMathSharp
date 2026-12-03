@@ -12,7 +12,6 @@ Chronicler duration. Subtract wide timestamps first. Out-of-range conversions
 reject rather than saturating, and complete-step counts use raw integer division
 rounded down, not a historical timestamp-to-frame lookup.
 
-See the
-[companion guide](https://github.com/mrdav30/FixedMathSharp/blob/main/src/FixedMathSharp.Chronicler/README.md)
-for exact conversion and record-hash examples, and use matching Standard or Lean
-package families throughout the dependency graph.
+See the [companion guide](../guides/chronicler.md) for exact conversion and
+record-hash examples, and use matching Standard or Lean package families
+throughout the dependency graph.

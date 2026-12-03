@@ -40,6 +40,7 @@ For Unity, install from the dedicated
 | Choose bounds or geometry APIs                               | [Bounds and Geometry](bounds-and-geometry.md)            |
 | Format values for logs or persist them safely                | [Diagnostics Formatting](diagnostics-formatting.md)      |
 | See how the pieces fit together                              | [Technical Overview](overview.md)                        |
+| Hash replay state and convert simulation durations           | [Record Hashes and Simulation Time](chronicler.md)       |
 
 ## Project links
 

@@ -9,10 +9,7 @@ on:
     branches:
       - main
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: coverage-pages
@@ -20,6 +17,8 @@ concurrency:
 
 jobs:
   coverage:
+    permissions:
+      contents: read
     if: >
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
@@ -44,7 +43,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.slnx') }}
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.slnx', 'Directory.Build.props', 'dotnet-tools.json') }}
           restore-keys: |
             ${{ runner.os }}-nuget-
 
@@ -64,61 +63,14 @@ jobs:
       - name: Restore local tools
         run: dotnet tool restore
 
-      - name: Build API documentation
+      - name: Build documentation site
         run: |
-          test -f src/FixedMathSharp/bin/Release/net10.0/FixedMathSharp.dll
-          test -f src/FixedMathSharp/bin/Release/net10.0/FixedMathSharp.xml
-          test -f src/FixedMathSharp.Chronicler/bin/Release/net10.0/FixedMathSharp.Chronicler.dll
-          test -f src/FixedMathSharp.Chronicler/bin/Release/net10.0/FixedMathSharp.Chronicler.xml
-          dotnet tool run docfx docs/api/docfx.json --warningsAsErrors
-          test -f docs/api/obj/_site/index.html
-          test -f docs/api/obj/_site/api/FixedMathSharp.html
-          test -f docs/api/obj/_site/api/FixedMathSharp.Chronicler.html
-          for guide in index getting-started fixed64-representation full-domain-wide-arithmetic coordinate-conventions bounds-and-geometry finite-shape-contacts diagnostics-formatting overview; do
-            test -f "docs/api/obj/_site/guides/${guide}.html"
+          for project in FixedMathSharp FixedMathSharp.Chronicler FixedMathSharp.FluentAssertions; do
+            output="src/$project/bin/Release/net10.0/$project"
+            test -s "$output.dll"
+            test -s "$output.xml"
           done
-          test -f docs/api/obj/_site/assets/icon_128x128.png
-          grep -q "github.com/mrdav30/FixedMathSharp" docs/api/obj/_site/public/main.js
-          grep -q "FixedMathSharp-Unity" docs/api/obj/_site/api/FixedMathSharp.html
-
-          python3 - <<'PY'
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from urllib.parse import unquote, urlsplit
-
-          site = Path("docs/api/obj/_site").resolve()
-          broken = []
-
-          class Links(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.hrefs = []
-
-              def handle_starttag(self, tag, attrs):
-                  if tag == "a":
-                      href = dict(attrs).get("href")
-                      if href:
-                          self.hrefs.append(href)
-
-          for page in site.rglob("*.html"):
-              parser = Links()
-              parser.feed(page.read_text(encoding="utf-8"))
-              for href in parser.hrefs:
-                  parsed = urlsplit(href)
-                  if parsed.scheme or parsed.netloc or not parsed.path:
-                      continue
-
-                  path = unquote(parsed.path)
-                  target = site / path.lstrip("/") if path.startswith("/") else page.parent / path
-                  target = target.resolve()
-                  if target.is_dir():
-                      target /= "index.html"
-                  if not target.exists():
-                      broken.append(f"{page.relative_to(site)} -> {href}")
-
-          if broken:
-              raise SystemExit("Broken local links:\n" + "\n".join(sorted(broken)))
-          PY
+          dotnet tool run docfx docs/site/docfx.json --warningsAsErrors
 
       - name: Install ReportGenerator
         run: dotnet tool install --global dotnet-reportgenerator-globaltool
@@ -132,7 +84,7 @@ jobs:
             "-reports:artifacts/coverage/**/coverage.cobertura.xml" \
             "-targetdir:artifacts/coverage-report" \
             "-reporttypes:Html;MarkdownSummaryGithub;Badges;JsonSummary" \
-            "-filefilters:-**/MemoryPack.Generator/**;-**/*.g.cs;-**/obj/**"
+            "-filefilters:-**/MemoryPack.Generator/**;-*.g.cs;-**/obj/**"
 
       - name: Add coverage summary to job
         run: cat artifacts/coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
@@ -140,11 +92,11 @@ jobs:
       - name: Assemble Pages site
         run: |
           mkdir -p artifacts/pages/coverage
-          cp -a docs/api/obj/_site/. artifacts/pages/
+          cp -a docs/site/obj/_site/. artifacts/pages/
           cp -a artifacts/coverage-report/. artifacts/pages/coverage/
-          test -f artifacts/pages/index.html
-          test -f artifacts/pages/api/FixedMathSharp.html
-          test -f artifacts/pages/coverage/Summary.json
+
+      - name: Check Pages routes and links
+        run: python3 .assets/scripts/check-pages.py artifacts/pages docs/site/guides
 
       - name: Upload coverage artifact
         uses: actions/upload-artifact@v7
@@ -159,6 +111,10 @@ jobs:
 
   deploy:
     needs: coverage
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages

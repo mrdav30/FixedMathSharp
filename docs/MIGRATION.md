@@ -1,5 +1,43 @@
 # FixedMathSharp Migration Guide
 
+## Migrating to v9.1.0
+
+### Chronicler 2.0.0 dependencies
+
+FixedMathSharp now uses `Chronicler.Diagnostics` 2.0.0. The Chronicler companion
+uses `Chronicler.Core` 2.0.0, or `Chronicler.Core.Lean` and
+`Chronicler.MemoryPackShim` 2.0.0 in the Lean graph. The Lean core package also
+uses the 2.0.0 shim. Update any explicit Chronicler 1.x references to the
+matching 2.0.0 packages and rebuild applications and adapters that reference
+those assemblies.
+
+If you vendor DLLs, refresh the dependency set together. For Unity builds, ship
+the matching FixedMathSharp and Diagnostics DLLs in both profiles, the 2.0.0
+shim in Lean, and the matching Chronicler DLL with the optional companion.
+Follow the separate FixedMathSharp-Unity release for UPM packages.
+
+Replace calls to the removed `ChronicleGuard.ThrowIfArrayIndexInvalid` with the
+guard that matches the operation.
+
+```csharp
+// Validate an existing element before indexing.
+ChronicleGuard.ThrowIfElementIndexInvalid(index, items.Length);
+
+// Validate a copy start, then check the remaining capacity.
+ChronicleGuard.ThrowIfCopyOffsetInvalid(offset, destination.Length);
+if (count < 0 || count > destination.Length - offset)
+    throw new ArgumentOutOfRangeException(nameof(count));
+```
+
+An empty copy may start at `destination.Length`. Rebuild every assembly that
+used the removed guard before deploying the new diagnostics package. See the
+[Chronicler migration guide](https://github.com/mrdav30/Chronicler/blob/v2.0.0/docs/MIGRATION.md#migrating-to-v200)
+for the complete guard contract.
+
+FixedMathSharp's public type names, recorded field layouts, and companion hash
+input order carry forward. Existing stored data loads directly after the
+upgrade. Run your save/load and replay checks with the rebuilt application.
+
 ## Migrating From v8.x To v9.x
 
 v9 makes quaternion rotation inputs explicit and corrects several geometry and
@@ -56,7 +94,7 @@ zero to identity.
   onto positive view Z. Recheck any caller-side transpose or basis workaround.
   Perspective factories produce corrected coefficients for large valid inputs. A
   field of view whose rounded half angle is zero or pi/2 is rejected.
-  [Camera and projection conventions](api/guides/coordinate-conventions.md#camera-and-projection-matrices)
+  [Camera and projection conventions](site/guides/coordinate-conventions.md#camera-and-projection-matrices)
 - `FixedBoundBox.ClosestPointOnSurface` returns a nearest face point for an
   interior point. Ray slab queries reject intersections outside the
   representable forward interval. Sphere transforms conservatively enclose their

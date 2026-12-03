@@ -80,7 +80,7 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(DisableMemoryPack)' == 'true' And '$(UseLocalLsfStack)' != 'true'">
-		<PackageReference Include="Chronicler.MemoryPackShim" Version="1.0.0" />
+		<PackageReference Include="Chronicler.MemoryPackShim" Version="2.0.0" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(DisableMemoryPack)' == 'true' And '$(UseLocalLsfStack)' == 'true'">
@@ -108,7 +108,7 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(UseLocalLsfStack)' != 'true'">
-		<PackageReference Include="Chronicler.Diagnostics" Version="1.0.0" />
+		<PackageReference Include="Chronicler.Diagnostics" Version="2.0.0" />
 	</ItemGroup>
 	<ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">
 		<ProjectReference Include="..\..\..\Chronicler\src\Chronicler.Diagnostics\Chronicler.Diagnostics.csproj"

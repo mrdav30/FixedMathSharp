@@ -1,135 +1,68 @@
 # Benchmark Signal Hardening Backlog
 
-## Purpose
+Track measured throughput, allocation, scaling, and harness signals outside
+active plans. File correctness defects in the [issue tracker](issue-tracker.md).
 
-This document tracks unresolved benchmark-derived concerns that do not belong to
-an active implementation plan. Use it for measured throughput, allocation,
-scaling, profiler, and benchmark-harness signals.
+## Intake rules
 
-Correctness defects belong in [`issue-tracker.md`](issue-tracker.md). Work that
-requires API design, multiple subsystems, or staged implementation belongs in a
-focused feature-work plan.
+- Order active signals by priority (Critical, High, Medium, Low), then oldest
+  first. Include exploratory signals when they have concrete measurements.
+- Record the workload and impact, revision, exact command, OS, CPU, SDK/runtime,
+  and benchmark configuration. Report expected and observed values with units,
+  variance, and allocation counters where available.
+- Keep steps portable and reproducible. Name the smallest isolation step and
+  link any active plan. Use the [benchmarking guide](../benchmarking.md) for
+  baseline commands and child-result checks.
+- On closure, capture the decision, verified results, and what would reopen the
+  signal. Link the evidence and retain enough detail to resume the
+  investigation.
 
-## Intake Rules
+<a id="active-signals"></a> <a id="experimental-signals"></a>
 
-- Add a signal only when a benchmark, allocation guard, profiler trace, or
-  repeated validation run produces concrete evidence.
-- Record the affected benchmark, exact command, environment, measured value,
-  expected behavior, and smallest useful isolation step.
-- Use repository-relative commands and paths. Do not record developer-specific
-  drive letters, home directories, or machine-local dependency locations.
-- Keep diagnostic instrumentation in tests or benchmark support unless the
-  runtime needs a durable public diagnostic contract.
-- Prefer the smallest root-cause fix that improves a representative workload.
-- Promote a signal to a focused plan when it crosses subsystem boundaries or
-  needs phased review.
-- Remove a signal after verification supports either a fix or an explicit
-  no-change decision. Preserve durable design evidence in the completed plan or
-  release notes rather than retaining a closed backlog entry.
+## Active queue
 
-## Baseline Commands
+No active benchmark signals.
 
-Run commands from the repository root. Build the benchmark runner before
-capturing evidence:
+<a id="archived-signals"></a>
 
-```powershell
-dotnet build tests/FixedMathSharp.Benchmarks/FixedMathSharp.Benchmarks.csproj -c Release -f net10.0
-dotnet tests/FixedMathSharp.Benchmarks/bin/Release/net10.0/FixedMathSharp.Benchmarks.dll list
-```
-
-Use the benchmark's alias and an explicit artifact directory for the signal:
-
-```powershell
-dotnet tests/FixedMathSharp.Benchmarks/bin/Release/net10.0/FixedMathSharp.Benchmarks.dll <alias> --exporters json --artifacts artifacts/benchmarks/<signal>-baseline
-```
-
-## Active Signals
-
-No active signals.
-
-## Experimental Signals
-
-No experimental signals currently open.
-
-## Archived Signals
+## Resolved
 
 ### Debug cylinder-polytope topology allocation
 
-- **Status:** Resolved 2026-11-22. The unchanged warmed guard now passes at 0 B
-  in Debug, Release and ReleaseLean. The Debug box query's constant-span
-  initialization materialized a fresh runtime field handle, allocating 72 B per
-  call (576 B for the guard's eight box calls). Reusing the canonical topology
-  through one private retained array removes that repeated cost.
-- **Record:**
-  [Attribution, retained cost, controls and validation](issue-tracker.md#fms-issue-045-resolution).
+Resolved 2026-11-22. Debug materialized a field handle for each box query (72
+B/call). Reusing the topology array restored the existing 0 B warmed guard in
+Debug, Release, and ReleaseLean. Reopen if that guard records allocation.
+[Attribution and validation](issue-tracker.md#fms-issue-045-resolution).
 
 ### Penetrating oblique cone/cylinder-prism contact throughput
 
-- **Status:** Complete, 2026-11-03; the owner accepts the measured query target.
-- **Result:** Fresh matched balanced means against `87f18d2` give **2.041x cone
-  / 2.030x cylinder**, at **717.613 / 720.433 us per complete query**. Cylinder
-  uses **13.755% less time** than `c7df06a`. Exact geometric certificates reduce
-  cylinder quartic preparation **10 to 3** and returned roots **11 to 3**,
-  preserving exact first ties and complete witnesses.
-- **Validation:** FixedMathSharp passes **7352 Release / 7331 Lean core tests**
-  plus **49 companion tests** per configuration; Gravitas passes **8348 /
-  8277**. All four configurations have 100% raw reachable coverage and clean
-  rebuilds for both target frameworks. Full contact snapshots, allocation guards
-  and all **479** benchmark smoke cases pass. The record preserves the adverse
-  sphere control estimate and its reversed-order nonreproduction.
-- **Limits / decision:** Closure accepts these local balanced-mean query
-  results, with modest cylinder margin; it does not establish a per-launch
-  twofold floor, a simulation budget or a universal performance guarantee.
-  Historical faults and allocation observations remain separately unattributed.
-- **Reopen with:** A reproducible throughput regression against the retained
-  implementation, or a representative workload that demonstrates a material
-  budget shortfall with a profile of the executed cost. Correctness or witness
-  regressions remain defects regardless of throughput.
-- **Record:**
-  [Physical cylinder arc proofs, matched comparisons, controls and validation](done/2026-10-19-curved-prism-contact-depth.md#physical-cylinder-arcs-before-stationary-preparation-2026-11-03).
+Closed 2026-11-03 after accepting the measured query target. Matched means
+against `87f18d2` reached 2.041× for cone and 2.030× for cylinder (717.613 and
+720.433 µs/query). Exact admission reduced cylinder quartic preparations from 10
+to 3, preserving ties and complete witnesses. Both libraries passed Release/Lean
+coverage and the 479-case smoke passed. Reopen with a reproduced regression or a
+representative workload and profile showing a budget shortfall.
+[Matched comparisons and controls](done/2026-10-19-curved-prism-contact-depth.md#physical-cylinder-arcs-before-stationary-preparation-2026-11-03).
 
 ### Capsule interval process-wide allocation observations
 
-- **Status:** Closed 2026-10-14 with an explicit no-runtime-change decision.
-- **Finding:** The actual scale-100,000 capsule fixture reproduces the 336-byte
-  process-wide signal while its calling-thread counter remains zero. Fresh
-  native windows at both 784 and 864 calls match .NET finalizer-thread
-  array-pool trimming: a 288-byte GC-information object plus a 48-byte
-  enumerator.
-- **Controls:** All 32 uninstrumented capsule samples have zero calling-thread
-  bytes; 31 show 336 process bytes. Idle samples also show 336 bytes, and the
-  real-allocation control detects all expected workload bytes. No math,
-  benchmark, GC setting or allocation tolerance changes are needed.
-- **Limit:** The two original Issue 031 events cannot be attributed
-  retrospectively. Preserve raw-counter warnings and reopen for calling-thread
-  allocation, a different allocation stack, or growth with workload.
-- **Record:**
-  [Fresh native intervals, controls, evidence and reproduction](done/2026-10-14-capsule-interval-allocation-diagnostic.md).
+Closed 2026-10-14 with no runtime change. The scale-100,000 fixture reproduced
+336 process-wide bytes while all 32 calling-thread samples stayed at zero.
+Native captures identified finalizer-thread array-pool trimming, and the real
+allocation control detected the workload bytes. The two original events remain
+unattributed. Reopen for calling-thread allocation, a different stack, or growth
+with workload.
+[Native captures and controls](done/2026-10-14-capsule-interval-allocation-diagnostic.md).
 
 ### Finite-slab projected circle/triangle sweep throughput
 
-- **Status:** Completed 2026-10-14; changes prepared for owner review.
-- **Change:** Existing rational point/edge admission bounds the exact entering
-  root, then the existing quadratic ratio owner rounds it once. Removing both
-  local entry searches and three unused helpers saves 190 runtime lines while
-  preserving nearest-even ties, finite witnesses and authored-distance mapping.
-- **Measured:** Matched full Release captures reduce 128/512/2,048 direct
-  triangle batches from **13.88/55.12/220.13 ms** to **3.04/11.75/46.14 ms**,
-  approximately **78-79% lower cost**. Positive-thickness clipping improves
-  **75%**. Unchanged Gravitas dense-hit controls improve **76-77%** and proxy
-  misses **69%**; all 28 final matched child allocation/GC rows are zero.
-- **Validation:** Both repositories pass all tests with 100% reachable line,
-  branch and method coverage in Release and ReleaseLean using
-  `UseLocalLsfStack=true`. Bounded-stack/warmed-allocation probes, 479-case
-  out-of-process benchmark smoke and documentation checks pass.
-- **Remaining cost:** Full grids remain linear at about 23 us per triangle;
-  shared exact arithmetic and finite witnesses dominate. Reopen on a
-  representative residual profile or measured shared-arithmetic improvement.
-  Consumer pruning remains separate. The characterization also exposed the
-  separate correctness issue
-  [FMS-Issue-030](done/2026-10-14-convex-sweep-normal-witness.md), now resolved.
-- **Record:**
-  [Completed measurements, proofs, controls and reproduction](done/2026-10-14-projected-triangle-sweep-throughput.md).
+Completed 2026-10-14. Exact point and edge admission now bounds the entering
+root and rounds it once. Matched 128/512/2,048-triangle batches fell from
+13.88/55.12/220.13 ms to 3.04/11.75/46.14 ms, with zero raw allocations across
+28 final children. Release/Lean coverage and the 479-case smoke passed. Reopen
+with a representative profile of the remaining linear cost or a reproducible
+regression.
+[Captures, proofs, and reproduction](done/2026-10-14-projected-triangle-sweep-throughput.md).
 
 ### Centered forward-scaled planar transforms repeat zero-offset wide arithmetic
 
@@ -153,18 +86,17 @@ No experimental signals currently open.
   deterministic origin/angle arrays and unit scale, with 256 operations per
   invocation. All eight child launches report exactly zero raw allocated bytes
   and GC collections, as well as 0 B/op summaries.
-- **Reproduce:** From this repository, use the following environment/build and
-  compiled-DLL command. Repeat the measurement with the same arguments and
-  `refinement4-transform-after` artifact path after applying the owner change.
-  The source baseline is `6789c09`; captures use Windows 11, i7-9700K, SDK
-  10.0.302, runtime 8.0.29 and BenchmarkDotNet 0.15.8.
+- **Reproduce:** Compare the historical .NET 8 baseline `6789c09` with
+  `5447b34`. Use the same command on both checkouts and change the capture path
+  to `refinement4-transform-after` for the second run. Captures use Windows 11,
+  i7-9700K, SDK 10.0.302, runtime 8.0.29 and BenchmarkDotNet 0.15.8.
 
   ```powershell
   $env:UseLocalLsfStack = 'true'
   $env:DOTNET_PROCESSOR_COUNT = '2'
   (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
   dotnet build tests/FixedMathSharp.Benchmarks/FixedMathSharp.Benchmarks.csproj -c Release -f net8.0 -p:UseLocalLsfStack=true
-  dotnet tests/FixedMathSharp.Benchmarks/bin/Release/net8.0/FixedMathSharp.Benchmarks.dll vector2d --filter '*TryTransformScaledPointCentered*' '*TryTransformScaledPointOffset*' --launchCount 2 --warmupCount 5 --iterationCount 15 --iterationTime 500 --affinity 3 --exporters json --artifacts ../Gravitas/artifacts/grv-benchmark-023/refinement4-transform-before
+  dotnet tests/FixedMathSharp.Benchmarks/bin/Release/net8.0/FixedMathSharp.Benchmarks.dll vector2d --filter '*TryTransformScaledPointCentered*' '*TryTransformScaledPointOffset*' --launchCount 2 --warmupCount 5 --iterationCount 15 --iterationTime 500 --affinity 3 --exporters json --artifacts artifacts/benchmarks/refinement4-transform-before
   ```
 
   Before/after logs and exported statistics are retained in the sibling Gravitas
@@ -229,10 +161,10 @@ No experimental signals currently open.
 - **Integrated limit:** Gravitas's corrected-pose 1024-pair automatic probes
   improve 7.0% with this math change alone. Its math-only full-step confidence
   intervals overlap; do not infer an isolated full-step speedup.
-- **Reproduce:** From this repository, set `UseLocalLsfStack=true` and
-  `DOTNET_PROCESSOR_COUNT=2` in the environment, build the Release benchmark
-  project with `-p:UseLocalLsfStack=true -m:1 -p:BuildInParallel=false`, then
-  run
+- **Reproduce:** Compare the historical .NET 8 baseline `00a38bd` with
+  `6789c09`. Set `UseLocalLsfStack=true` and `DOTNET_PROCESSOR_COUNT=2` in the
+  environment, build the Release benchmark project with
+  `-p:UseLocalLsfStack=true -m:1 -p:BuildInParallel=false`, then run
   `finite-axis-intersection --filter '*Circle2DDistanceInterval*' '*Sphere3DDistanceInterval*' '*MovingAwayDistanceInterval*' --launchCount 2 --warmupCount 5 --iterationCount 15 --iterationTime 250 --affinity 3 --exporters json`
   through the compiled DLL. Captures use Windows 11, i7-9700K, SDK 10.0.302,
   runtime 8.0.29 and BenchmarkDotNet 0.15.8. The source baseline is `00a38bd`;
@@ -262,95 +194,39 @@ No experimental signals currently open.
 
 ### General triangle/capsule-slab rim contacts need throughput work
 
-- **Status:** Complete, 2026-10-02; bounded exact throughput refinements
-  retained.
-- **Result:** A fresh matched complete-solver baseline measures 1,674.863 +/-
-  22.574 us before and 804.258 +/- 12.327 us afterward: 52.0% lower cost, or
-  2.08x throughput. Affine admission rejects unnecessary charts, analytic
-  directions transform once, and positive roots reuse the existing half-raw
-  upper-bound query before value construction. A redundant cap query and its two
-  parameter slots are removed. Exact classification, ranking and ties remain.
-- **Shared controls:** Gravitas's oblique cylinder/circle-slab contacts improve
-  40.3% / 41.6%, to 665.629 / 658.169 us. All thirty-six final target/control
-  child launches report zero raw allocations and GC collections.
-- **Validation:** Both repositories pass Release/ReleaseLean tests with 100%
-  reachable line, branch and fully covered method coverage, both target
-  frameworks build, and all 49 Chronicler tests pass per configuration. All work
-  uses `UseLocalLsfStack=true`. The broad smoke completes 459 successful
-  children and populated statistics, with no zero-summary/raw-counter warnings.
-- **Limits / decision:** Exact parameter and root proofs remain the main cost;
-  edge selection accounts for about 63% of sampled activity. The target is below
-  one millisecond on the measured machine. This closure establishes no universal
-  contact-count or frame-time acceptance threshold.
-- **Reopen with:** A concrete shared root-proof reduction, representative
-  simulation evidence of excessive contact cost, or a reproducible regression.
-  The
-  [completed record](done/2026-10-02-triangle-capsule-slab-contact-throughput.md)
-  preserves historical and fresh captures, confidence intervals, commands,
-  independent arithmetic oracles, controls and remaining sampled costs.
+Completed 2026-10-02. Exact affine admission skips unnecessary charts and
+retains classification, ranking, and ties. Matched complete-solver means
+improved from 1,674.863 to 804.258 µs. Both libraries passed Release/Lean
+coverage and 459 benchmark children completed. Reopen with a shared root-proof
+improvement, a representative simulation profile, or a reproduced regression.
+[Completed comparisons and controls](done/2026-10-02-triangle-capsule-slab-contact-throughput.md).
 
 ### General rotated manifold and oblique primary box/cylinder contacts need throughput work
 
-- **Status:** Complete, 2026-10-01; bounded exact throughput refinements
-  retained, with an explicit no-change decision for the remaining root-proof
-  cost.
-- **Result:** After the first refinement reached 1.118 / 1.643 ms, a fresh
-  matched second pass measured 1.194 / 1.759 ms before and 1.137 / 1.394 ms
-  afterward (4.8% / 20.7%). Private common-factor ranking and the shared
-  three-term radical reduction preserve exact contacts and ties while reducing
-  arithmetic and scratch.
-- **Validation:** Both repositories pass all Release/ReleaseLean tests with 100%
-  reachable line, branch and fully covered method coverage. Both target
-  frameworks build, all 49 Chronicler tests pass per configuration, and all
-  fourteen matched target/control children report zero raw allocation and GC
-  counters. All work uses `UseLocalLsfStack=true`. The broad smoke completes 459
-  successful children and populated statistics; two non-contact raw-counter
-  warnings and their zero-counter longer repeat are preserved in the refinement
-  record.
-- **Limits / decision:** Both targets still exceed one millisecond. Edge work
-  accounts for about 60% of sampled time; retained-root and zero-term shortcuts
-  produced no further gain and were discarded. This closure establishes no
-  universal contact-count or frame-time acceptance threshold.
-- **Reopen with:** A concrete shared root-proof reduction, representative
-  simulation evidence of excessive contact cost, or a reproducible throughput
-  regression. The
-  [refinement record](done/2026-10-01-box-cylinder-contact-throughput.md)
-  retains matched confidence intervals, commands, controls, arithmetic oracles,
-  rejected experiments and remaining profiler costs.
+Completed 2026-10-01. Matched second-pass means improved from 1.194/1.759 ms to
+1.137/1.394 ms with exact contacts and ties intact. Both libraries passed
+Release/Lean coverage and 459 benchmark children completed. Edge and root proofs
+still dominate. Reopen with a cheaper exact proof, a representative simulation
+profile showing a shortfall, or a reproducible regression.
+[Refinement evidence and rejected experiments](done/2026-10-01-box-cylinder-contact-throughput.md).
 
 ### Finite-shape benchmark native failures and allocation-counter discrepancies
 
-- **Status:** Complete, 2026-10-01 — reporting hardened; bounded investigation
-  closed with an explicit no-change decision for runtime math.
-- **Result:** The launcher exposes positive raw child counters hidden by a zero
-  summary. A matched native interval attributes a fresh 336-byte increase to
-  finalizer-thread array-pool cleanup; calling-thread contact guards stay zero
-  and the real-allocation control remains exact.
-- **Validation:** Release/ReleaseLean benchmark builds pass. Fresh CDB captures
-  complete 487 children, including the full 459-case smoke and four longer
-  penetrating-contact memory passes of 512 calls each. No AV recurred; those
-  four memory passes report zero raw bytes. Generated binaries/PDBs are archived
-  and hashed. All work uses `UseLocalLsfStack=true`.
-- **Limits / decision:** The original AV and historical 12,336-byte count remain
-  unattributed. The original faulting binaries were not retained; repeated
-  captures and source inspection establish no actionable runtime defect. This
-  closure does not claim a native fix or assign an unsupported JIT/GC cause.
-- **Reopen with:** A fresh native fault dump plus matching binaries/PDBs, or a
-  reproducible allocator/calling-thread counter failure attributable to the
-  library. The
-  [diagnostic record](done/2026-09-25-cylinder-pair-contact-design.md#benchmark-diagnostic-hardening-2026-10-01)
-  preserves evidence, limitations and the recurrence capture procedure.
+Closed 2026-10-01 after hardening the launcher to show positive raw counters
+behind a zero summary. A fresh 336-byte increase came from finalizer-thread
+array-pool cleanup. No AV recurred in 487 captured children. The original fault
+and historical 12,336-byte count remain unattributed. Reopen with a new dump and
+matching binaries/PDBs or a reproducible workload allocation.
+[Diagnostic record and capture procedure](done/2026-09-25-cylinder-pair-contact-design.md#benchmark-diagnostic-hardening-2026-10-01).
 
-## Signal Template
+## Signal template
 
 ```markdown
 ### Signal title
 
-- **Status:** Needs reproduction | Isolated | Planned
-- **Priority:** Critical | High | Medium | Low
-- **Source:** Benchmark, allocation guard, profiler trace, or validation command
-- **Environment:** OS, CPU, SDK/runtime, configuration, and benchmark job
-- **Measurement:** Baseline value, variance, allocation, and artifact path
-- **Impact:** Why the signal matters to a supported workload
-- **Next isolation step:** The smallest experiment that can confirm the cause
+- **Priority and status:** Critical | High | Medium | Low, with current state
+- **Impact:** Affected workload and budget
+- **Reproduction:** Revision, environment, configuration, fixture, and command
+- **Measurement:** Expected and observed values, variance, and allocation data
+- **Next action:** Smallest useful isolation step
 ```

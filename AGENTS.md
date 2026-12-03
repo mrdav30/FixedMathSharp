@@ -40,8 +40,8 @@ Read these in order before making non-trivial changes:
 4. The matching test file under
    [`tests/FixedMathSharp.Tests`](tests/FixedMathSharp.Tests) or
    [`tests/FixedMathSharp.Chronicler.Tests`](tests/FixedMathSharp.Chronicler.Tests).
-5. [`tests/FixedMathSharp.Benchmarks/README.md`](tests/FixedMathSharp.Benchmarks/README.md)
-   before changing measured hot paths or adding benchmark cases.
+5. [`docs/benchmarking.md`](docs/benchmarking.md) before changing measured hot
+   paths or adding benchmark cases.
 6. [`docs/complexity-exceptions.md`](docs/complexity-exceptions.md) before
    refactoring high-complexity deterministic hot paths only to satisfy a metric.
 7. Feature plans under [`docs/feature-work`](docs/feature-work) when the task is
@@ -58,7 +58,7 @@ claims, serialization layout, or developer workflow changes:
 
 - [`README.md`](README.md)
 - [`AGENTS.md`](AGENTS.md)
-- [`docs/api`](docs/api), with [`docs/api/guides`](docs/api/guides) as the
+- [`docs/site`](docs/site), with [`docs/site/guides`](docs/site/guides) as the
   source for conceptual documentation
 - [`tests/FixedMathSharp.Tests`](tests/FixedMathSharp.Tests)
 - [`tests/FixedMathSharp.Chronicler.Tests`](tests/FixedMathSharp.Chronicler.Tests)
@@ -68,8 +68,8 @@ claims, serialization layout, or developer workflow changes:
 Keep guide links relative with their `.md` extensions or use DocFX xrefs. The
 GitHub Wiki is disabled; guides and the API reference publish together through
 DocFX. Do not add wiki copies or synchronization workflows. Treat
-`docs/api/index.md`, `docs/api/toc.yml`, DocFX configuration, templates, and
-overwrite files as authored source. Never hand-edit or commit `docs/api/obj`;
+`docs/site/index.md`, `docs/site/toc.yml`, DocFX configuration, templates, and
+overwrite files as authored source. Never hand-edit or commit `docs/site/obj`;
 DocFX regenerates that tree.
 
 Keep guides and the complexity exception register evergreen. Put dated
@@ -96,7 +96,7 @@ libraries' documentation.
 | [`tests/FixedMathSharp.Chronicler.Tests`](tests/FixedMathSharp.Chronicler.Tests) | Chronicler extension tests                                | Keep standard and Lean package graphs aligned and verify explicit hash ordering.                                                                                                                                                                  |
 | [`tests/FixedMathSharp.Benchmarks`](tests/FixedMathSharp.Benchmarks)             | BenchmarkDotNet project                                   | Experimental performance lab and showcase for hot-path wins.                                                                                                                                                                                      |
 | [`docs/feature-work`](docs/feature-work)                                         | Active and completed implementation plans                 | Use for multi-step design and optimization efforts.                                                                                                                                                                                               |
-| [`docs/api/guides`](docs/api/guides)                                             | Deeper package documentation                              | Add focused pages when README would become crowded.                                                                                                                                                                                               |
+| [`docs/site/guides`](docs/site/guides)                                           | Deeper package documentation                              | Add focused pages when README would become crowded.                                                                                                                                                                                               |
 
 Ignore generated output when reviewing structure:
 
@@ -192,8 +192,8 @@ For hot-path changes:
   serialization compatibility.
 
 Canonical benchmark workflow and evidence rules live in
-[`tests/FixedMathSharp.Benchmarks/README.md`](tests/FixedMathSharp.Benchmarks/README.md).
-The required build and smoke-check shape is:
+[`docs/benchmarking.md`](docs/benchmarking.md). The required build and
+smoke-check shape is:
 
 ```bash
 dotnet build tests/FixedMathSharp.Benchmarks/FixedMathSharp.Benchmarks.csproj -c Release -f net10.0
@@ -363,7 +363,7 @@ GitVersion's owning checkout path. Pass
 `-p:DisableTransitiveProjectReferences=true` globally on every source-mode
 restore/build/test command so inferred sibling references cannot lose explicit
 assembly identities; CI sets it to false in package mode. See
-[branch-specific CI dependencies](CONTRIBUTING.md#branch-specific-ci-dependencies).
+[branch-specific CI dependencies](docs/releasing.md#branch-specific-ci-dependencies).
 
 ## Testing Patterns To Mirror
 

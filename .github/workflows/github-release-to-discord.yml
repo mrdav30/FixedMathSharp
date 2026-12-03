@@ -43,7 +43,7 @@ jobs:
           release_html_url: ${{ fromJSON(steps.release.outputs.result).html_url }}
           color: "2105893"
           username: "Release Changelog"
-          avatar_url: "https://cdn.discordapp.com/avatars/487431320314576937/bd64361e4ba6313d561d54e78c9e7171.png"
+          avatar_url: "https://raw.githubusercontent.com/mrdav30/FixedMathSharp/main/icon.png"
           content: "||@everyone||"
           footer_title: "Changelog"
           reduce_headings: true

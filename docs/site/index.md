@@ -69,7 +69,7 @@ and tools throughout the Lockstep Simulation Framework ecosystem:
 - [Source, issues, and releases](https://github.com/mrdav30/FixedMathSharp)
 - [Core test-suite coverage report](https://mrdav30.github.io/FixedMathSharp/coverage/)
 - [Migration guide](https://github.com/mrdav30/FixedMathSharp/blob/main/docs/MIGRATION.md)
-- [Chronicler companion: record hashes and exact time conversions](https://github.com/mrdav30/FixedMathSharp/blob/main/src/FixedMathSharp.Chronicler/README.md)
+- [Chronicler companion: record hashes and exact time conversions](guides/chronicler.md)
 
 The API reference is generated from the library's source XML documentation. The
 guides explain cross-cutting behavior such as Q32.32 representation, overflow,
