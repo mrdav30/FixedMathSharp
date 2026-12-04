@@ -295,17 +295,19 @@ public sealed class WideMultiquadraticComparisonTests
     {
         if (value.IsZero)
             return BigInteger.Zero;
-        BigInteger estimate =
+        BigInteger next =
             BigInteger.One
             << ((GetBitLength(value) + 1) >> 1);
-        while (true)
+        BigInteger estimate;
+        do
         {
-            BigInteger next =
-                (estimate + value / estimate) >> 1;
-            if (next >= estimate)
-                return estimate;
             estimate = next;
+            next =
+                (estimate + value / estimate) >> 1;
         }
+        while (next < estimate);
+
+        return estimate;
     }
 
     private static int GetBitLength(BigInteger value)

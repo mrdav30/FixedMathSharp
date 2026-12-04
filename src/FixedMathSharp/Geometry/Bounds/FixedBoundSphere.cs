@@ -875,13 +875,8 @@ public partial struct FixedBoundSphere : IEquatable<FixedBoundSphere>, IFormatta
         ulong upper = 1UL << exponent;
         // The first integer Newton step uses a power-of-two divisor.
         ulong root = (upper + (prefix >> exponent)) >> 1;
-        while (true)
-        {
-            ulong quotient = prefix / root;
-            if (quotient >= root)
-                break;
+        for (ulong quotient = prefix / root; quotient < root; quotient = prefix / root)
             root = (root + quotient) >> 1;
-        }
 
         // Restore the low bits by comparing trial squares to the full radicand.
         root <<= missingBits;

@@ -463,16 +463,17 @@ public sealed class WideRadialProjectionComparisonTests
             return value;
 
         int bitLength = checked((int)value.GetBitLength());
-        BigInteger estimate =
+        BigInteger next =
             BigInteger.One << ((bitLength + 1) / 2);
-        while (true)
+        BigInteger estimate;
+        do
         {
-            BigInteger next = (estimate + (value / estimate)) >> 1;
-            if (next >= estimate)
-                return estimate;
-
             estimate = next;
+            next = (estimate + (value / estimate)) >> 1;
         }
+        while (next < estimate);
+
+        return estimate;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

@@ -37,22 +37,27 @@ internal static partial class FixedDiagnosticsFormatter
         if (handler(initialBuffer, out int charsWritten))
             return new string(initialBuffer[..charsWritten]);
 
-        int length = 512;
-        while (true)
+        int length = initialBuffer.Length;
+        string? result;
+        do
         {
+            // Fail before a larger span length would overflow.
+            length = checked(length * 2);
             char[] rented = ArrayPool<char>.Shared.Rent(length);
             try
             {
-                if (handler(rented.AsSpan(0, length), out charsWritten))
-                    return new string(rented, 0, charsWritten);
+                result = handler(rented.AsSpan(0, length), out charsWritten)
+                    ? new string(rented, 0, charsWritten)
+                    : null;
             }
             finally
             {
                 ArrayPool<char>.Shared.Return(rented);
             }
-
-            length *= 2;
         }
+        while (result is null);
+
+        return result;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

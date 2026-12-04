@@ -110,6 +110,20 @@ public class DeterministicRandomTests
         Assert.Throws<ArgumentOutOfRangeException>(() => rng.Next(-5));
     }
 
+    [Fact(Timeout = 10_000)]
+    public void DefaultStream_ThrowsWhenTheZeroSampleWouldBeRejected()
+    {
+        DeterministicRandom rng = default;
+
+        Assert.Throws<InvalidOperationException>(() => rng.Next(3));
+        Assert.Throws<InvalidOperationException>(() => rng.Next(-1, 2));
+        Assert.Throws<InvalidOperationException>(() => rng.NextFixed64(Fixed64.FromRaw(3)));
+        Assert.Throws<InvalidOperationException>(() => rng.NextFixed64(Fixed64.FromRaw(-1), Fixed64.FromRaw(2)));
+
+        Assert.Equal(0, rng.Next(2));
+        Assert.Equal(Fixed64.Zero, rng.NextFixed6401());
+    }
+
     [Fact]
     public void Next_MinMax_RespectsBounds_AndThrows_OnInvalidRange()
     {
@@ -284,6 +298,7 @@ public class DeterministicRandomTests
         Assert.True(accepted >= threshold);
         Assert.Equal(expected, value);
         Assert.True(value >= min && value < max);
+        Assert.Equal(mirror.NextU64(), rng.NextU64());
     }
 
     [Fact]

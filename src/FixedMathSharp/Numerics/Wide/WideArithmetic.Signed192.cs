@@ -200,18 +200,21 @@ internal static partial class WideArithmetic
         int commonShift = firstShift < secondShift ? firstShift : secondShift;
         first = ShiftRightMagnitude192(first, firstShift);
         second = ShiftRightMagnitude192(second, secondShift);
-        while (true)
+        int comparison = CompareMagnitude(first, second);
+        while (comparison != 0)
         {
-            if (CompareMagnitude(first, second) > 0)
+            if (comparison > 0)
                 (first, second) = (second, first);
             // Integer one is not Signed192.One, which is the Q32.32 unit.
             if ((first.High | first.Middle) == 0UL && first.Low == 1UL)
-                return ShiftLeftMagnitude192(first, commonShift);
+                break;
+
+            // The unequal odd magnitudes give a positive even difference.
             second = SubtractSigned192(second, first);
-            if (second.IsZero)
-                return ShiftLeftMagnitude192(first, commonShift);
             second = ShiftRightMagnitude192(second, CountTrailingZeroes192(second));
+            comparison = CompareMagnitude(first, second);
         }
+        return ShiftLeftMagnitude192(first, commonShift);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

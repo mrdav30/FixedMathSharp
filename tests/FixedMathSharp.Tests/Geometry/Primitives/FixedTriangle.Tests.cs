@@ -930,14 +930,16 @@ public class FixedTriangleTests
         if (value.IsZero)
             return BigInteger.Zero;
 
-        BigInteger current = BigInteger.One << (int)((value.GetBitLength() + 1) / 2);
-        while (true)
+        BigInteger next = BigInteger.One << (int)((value.GetBitLength() + 1) / 2);
+        BigInteger current;
+        do
         {
-            BigInteger next = (current + (value / current)) >> 1;
-            if (next >= current)
-                return current;
             current = next;
+            next = (current + (value / current)) >> 1;
         }
+        while (next < current);
+
+        return current;
     }
 
     private static long MaximumRawDistanceAtOrBelow(long squaredDistanceRaw)

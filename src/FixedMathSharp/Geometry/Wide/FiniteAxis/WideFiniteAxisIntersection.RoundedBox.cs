@@ -70,9 +70,11 @@ internal static partial class WideFiniteAxisIntersection
         RationalBound320 lower = new(default, unit);
         RationalBound320 maximum = new(unit, unit);
         int breakpointIndex = 0;
-        while (true)
+        bool hasBreakpoint;
+        do
         {
-            RationalBound320 upper = breakpointIndex < breakpointCount
+            hasBreakpoint = breakpointIndex < breakpointCount;
+            RationalBound320 upper = hasBreakpoint
                 ? breakpoints[breakpointIndex].Parameter
                 : maximum;
             GetBoxDistancePolynomial(
@@ -96,18 +98,13 @@ internal static partial class WideFiniteAxisIntersection
                 return true;
             }
 
-            if (breakpointIndex == breakpointCount)
-                return false;
-
-            do
-            {
-                BoxBreakpoint breakpoint = breakpoints[breakpointIndex++];
-                axisStates[breakpoint.Axis] = breakpoint.StateAfter;
-            }
-            while (breakpointIndex < breakpointCount
-                && Compare(breakpoints[breakpointIndex].Parameter, upper) == 0);
+            if (hasBreakpoint)
+                breakpointIndex = ApplyBoxBreakpointGroup(breakpoints, breakpointIndex, breakpointCount, upper, axisStates);
             lower = upper;
         }
+        while (hasBreakpoint); // Also solve the final interval ending at the chord endpoint.
+
+        return false;
     }
 
     internal static bool TryGetSphericallyExpandedProjectedBoxFirstDistance(
@@ -167,9 +164,11 @@ internal static partial class WideFiniteAxisIntersection
         RationalBound320 lower = new(default, unit);
         RationalBound320 maximum = new(unit, unit);
         int breakpointIndex = 0;
-        while (true)
+        bool hasBreakpoint;
+        do
         {
-            RationalBound320 upper = breakpointIndex < breakpointCount
+            hasBreakpoint = breakpointIndex < breakpointCount;
+            RationalBound320 upper = hasBreakpoint
                 ? breakpoints[breakpointIndex].Parameter
                 : maximum;
             GetProjectedBoxDistancePolynomial(
@@ -200,18 +199,31 @@ internal static partial class WideFiniteAxisIntersection
                 return true;
             }
 
-            if (breakpointIndex == breakpointCount)
-                return false;
-
-            do
-            {
-                BoxBreakpoint breakpoint = breakpoints[breakpointIndex++];
-                axisStates[breakpoint.Axis] = breakpoint.StateAfter;
-            }
-            while (breakpointIndex < breakpointCount
-                && Compare(breakpoints[breakpointIndex].Parameter, upper) == 0);
+            if (hasBreakpoint)
+                breakpointIndex = ApplyBoxBreakpointGroup(breakpoints, breakpointIndex, breakpointCount, upper, axisStates);
             lower = upper;
         }
+        while (hasBreakpoint);
+
+        return false;
+    }
+
+    private static int ApplyBoxBreakpointGroup(
+        ReadOnlySpan<BoxBreakpoint> breakpoints,
+        int index,
+        int count,
+        RationalBound320 parameter,
+        Span<sbyte> axisStates)
+    {
+        // Apply coincident crossings together to enter the next closest-feature interval.
+        do
+        {
+            BoxBreakpoint breakpoint = breakpoints[index++];
+            axisStates[breakpoint.Axis] = breakpoint.StateAfter;
+        }
+        while (index < count && Compare(breakpoints[index].Parameter, parameter) == 0);
+
+        return index;
     }
 
     private static void AddAxisBreakpoints(

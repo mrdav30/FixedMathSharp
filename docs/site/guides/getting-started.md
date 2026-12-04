@@ -62,6 +62,8 @@ bool positionIsValid = playableWorld.Contains(position);
 Creating the same random stream with the same seed, feature key, and index
 produces the same sequence. Keep stream ownership and call order explicit; a
 deterministic generator cannot make a changing call sequence deterministic.
+Always seed the generator before drawing. A default instance has all-zero state
+and throws `InvalidOperationException` when the requested range rejects zero.
 
 ## 3. Create values intentionally
 

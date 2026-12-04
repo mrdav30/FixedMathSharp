@@ -15,7 +15,8 @@ namespace FixedMathSharp.Random
     /// </summary>
     /// <remarks>
     /// Initialize the generator with a seed before drawing values. A default instance has
-    /// all-zero state, which cannot advance and can cause bounded draws to loop indefinitely.
+    /// all-zero state and cannot advance. Bounded draws throw when that zero sample
+    /// falls in the rejection range.
     /// Draws mutate the instance, and copying the struct copies the stream at its current position.
     /// The same seed and draw sequence produce the same values. See <see cref="NextBytes"/>
     /// for byte order when exchanging byte streams across architectures.
@@ -87,6 +88,7 @@ namespace FixedMathSharp.Random
         /// <param name="maxExclusive">The positive, exclusive upper bound.</param>
         /// <returns>An integer from zero up to the upper bound, excluding the bound.</returns>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxExclusive"/> is zero or negative. The stream does not advance.</exception>
+        /// <exception cref="InvalidOperationException">The generator is unseeded and the range requires rejection sampling.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Next(int maxExclusive)
         {
@@ -100,6 +102,7 @@ namespace FixedMathSharp.Random
         /// <param name="maxExclusive">The exclusive upper bound, greater than <paramref name="minInclusive"/>.</param>
         /// <returns>An integer within the half-open interval.</returns>
         /// <exception cref="ArgumentException">The lower bound is greater than or equal to the upper bound. The stream does not advance.</exception>
+        /// <exception cref="InvalidOperationException">The generator is unseeded and the range requires rejection sampling.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Next(int minInclusive, int maxExclusive)
         {
@@ -156,6 +159,7 @@ namespace FixedMathSharp.Random
         /// <param name="maxExclusive">The positive, exclusive upper bound.</param>
         /// <returns>A value from zero up to the upper bound, excluding the bound.</returns>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxExclusive"/> is zero or negative. The stream does not advance.</exception>
+        /// <exception cref="InvalidOperationException">The generator is unseeded and the range requires rejection sampling.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Fixed64 NextFixed64(Fixed64 maxExclusive)
         {
@@ -172,6 +176,7 @@ namespace FixedMathSharp.Random
         /// <param name="maxExclusive">The exclusive upper bound, greater than <paramref name="minInclusive"/>.</param>
         /// <returns>A value within the half-open interval.</returns>
         /// <exception cref="ArgumentException">The lower bound is greater than or equal to the upper bound. The stream does not advance.</exception>
+        /// <exception cref="InvalidOperationException">The generator is unseeded and the range requires rejection sampling.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Fixed64 NextFixed64(Fixed64 minInclusive, Fixed64 maxExclusive)
         {
@@ -193,12 +198,16 @@ namespace FixedMathSharp.Random
             // Rejection to avoid modulo bias.
             // threshold = 2^64 % bound, but expressed as (-bound) % bound
             ulong threshold = unchecked((ulong)-(long)bound) % bound;
-            while (true)
+            ulong sample = NextU64();
+            while (sample < threshold)
             {
-                ulong r = NextU64();
-                if (r >= threshold)
-                    return r % bound;
+                // The all-zero state repeats the rejected sample indefinitely.
+                if ((_s0 | _s1) == 0UL)
+                    throw new InvalidOperationException("Seed the random generator before drawing a bounded value.");
+
+                sample = NextU64();
             }
+            return sample % bound;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

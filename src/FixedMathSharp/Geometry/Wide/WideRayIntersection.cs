@@ -653,29 +653,22 @@ internal static class WideRayIntersection
             return candidateRaw;
         }
 
-        long lowRaw = 0L;
         highRaw = candidateRaw;
         long step = 1L;
+        long lowRaw = highRaw - Math.Min(step, highRaw);
         // Replacing the exact square root by its floor can overshoot the entry
-        // root by fewer than 2^32 parameter raw units, so doubling cannot
-        // overflow a signed 64-bit step before the bracket is found.
-        while (true)
+        // root by fewer than 2^32 raw units. Each rejected probe moves toward
+        // zero, where the polynomial is positive because the ray starts outside.
+        while (EvaluatePolynomial(
+            directionLengthSquared,
+            projection,
+            constant,
+            Signed192.Signed(lowRaw),
+            RawScale).Sign <= 0)
         {
-            long nextRaw = highRaw - Math.Min(step, highRaw);
-            Signed320 nextValue = EvaluatePolynomial(
-                directionLengthSquared,
-                projection,
-                constant,
-                Signed192.Signed(nextRaw),
-                RawScale);
-            if (nextValue.Sign > 0)
-            {
-                lowRaw = nextRaw;
-                break;
-            }
-
-            highRaw = nextRaw;
+            highRaw = lowRaw;
             step <<= 1;
+            lowRaw = highRaw - Math.Min(step, highRaw);
         }
 
         while (highRaw - lowRaw > 1L)

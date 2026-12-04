@@ -238,12 +238,15 @@ public sealed class ConvexContactValueRootNormalTests
     private static BigInteger IntegerSquareRoot(BigInteger value)
     {
         if (value.IsZero) return BigInteger.Zero;
-        BigInteger root = BigInteger.One << (int)((value.GetBitLength() + 1) / 2);
-        while (true)
+        BigInteger next = BigInteger.One << (int)((value.GetBitLength() + 1) / 2);
+        BigInteger root;
+        do
         {
-            BigInteger next = (root + value / root) / 2;
-            if (next >= root) return root;
             root = next;
+            next = (root + value / root) / 2;
         }
+        while (next < root);
+
+        return root;
     }
 }

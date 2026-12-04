@@ -58,9 +58,10 @@ internal static partial class WideConvex2dRelations
 
         int startIndex = bestIndex;
         int count = 1;
+        int previous = bestIndex;
         while (count < offsets.Length)
         {
-            int previous = (startIndex + offsets.Length - 1) % offsets.Length;
+            previous = (startIndex + offsets.Length - 1) % offsets.Length;
             if (!WideArithmetic.SubtractSigned320(
                     GetProjection(origin, rotation, offsets[previous], axis), bestProjection).IsZero)
                 break;
@@ -94,11 +95,12 @@ internal static partial class WideConvex2dRelations
         }
         // Extend both ends of a supporting edge. For ordinary strict polygons
         // this retains the existing previous->best or best->next endpoint order.
-        // The backward scan found a non-tied vertex, which also bounds this scan.
+        // Stop at the vertex already known to fall off the supporting edge.
         int endIndex = bestIndex;
-        while (true)
+        for (int next = (bestIndex + 1) % offsets.Length;
+            next != previous;
+            next = (next + 1) % offsets.Length)
         {
-            int next = (endIndex + 1) % offsets.Length;
             if (!WideArithmetic.SubtractSigned320(
                     GetProjection(origin, rotation, offsets[next], axis), bestProjection).IsZero)
                 break;
