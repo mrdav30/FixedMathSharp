@@ -9,6 +9,31 @@ public sealed class FixedOrientedBoxCapsuleSlabTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void ContactAnchors_KeepBoxFaceAxesForANearlyCardinalCapsule(bool gapAlongZ)
+    {
+        var box = new FixedOrientedBox(Vector3d.Zero, FixedQuaternion.Identity, Vector3d.One);
+        var direction = gapAlongZ
+            ? new Vector2d(Fixed64.One, Fixed64.MinIncrement)
+            : new Vector2d(Fixed64.MinIncrement, Fixed64.One);
+        Vector3d face = gapAlongZ ? Vector3d.Forward : Vector3d.Right;
+        Vector3d touching = face * Fixed64.FromFraction(3, 2);
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            touching, Fixed64.Zero, direction, Fixed64.Zero, Fixed64.Half, Fixed64.One,
+            out FixedContactAnchors contact));
+        Assert.Equal(face, contact.Normal);
+        Assert.Equal(Fixed64.Zero, contact.Depth);
+
+        // The oblique capsule axes still overlap. A box face axis detects
+        // this gap, so near-cardinal directions must keep the full box pass.
+        Assert.False(box.TryGetCenteredCapsuleSlabContact(
+            touching + face * Fixed64.MinIncrement, Fixed64.Zero, direction, Fixed64.Zero,
+            Fixed64.Half, Fixed64.One, out _));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void ContactAnchors_PreserveClosedSideTouchWithVerticalBoxAndShortCore(bool singleRawCore)
     {
         var upsideDown = new FixedQuaternion(Fixed64.One, Fixed64.Zero, Fixed64.Zero, Fixed64.Zero);

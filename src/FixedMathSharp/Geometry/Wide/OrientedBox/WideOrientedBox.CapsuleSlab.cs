@@ -106,7 +106,13 @@ internal static partial class WideOrientedBox
             return false;
         }
 
-        for (int index = 0; index < boxAxes.Length; index++)
+        // With an identity box frame and an exactly cardinal planar direction,
+        // world up, the capsule axis, and its normal already cover every box
+        // and cross axis. Cardinal lengths and radial roots scale exactly.
+        bool boxAxesCovered = orientation == FixedQuaternion.Identity
+            && ((capsuleAxisDirection.X == Fixed64.Zero) != (capsuleAxisDirection.Y == Fixed64.Zero));
+        int boxAxisCount = boxAxesCovered ? 0 : boxAxes.Length;
+        for (int index = 0; index < boxAxisCount; index++)
         {
             WideAxis3 boxAxis = boxAxes[index].ToWide();
             if (!TryKeepCapsuleSlabAxis(
