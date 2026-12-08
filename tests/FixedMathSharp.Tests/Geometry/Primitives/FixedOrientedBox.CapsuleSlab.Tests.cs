@@ -6,6 +6,81 @@ namespace FixedMathSharp.Tests.Bounds;
 
 public sealed class FixedOrientedBoxCapsuleSlabTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ContactAnchors_PreserveClosedSideTouchWithVerticalBoxAndShortCore(bool singleRawCore)
+    {
+        var upsideDown = new FixedQuaternion(Fixed64.One, Fixed64.Zero, Fixed64.Zero, Fixed64.Zero);
+        var box = new FixedOrientedBox(Vector3d.Zero, upsideDown, Vector3d.One);
+        Fixed64 length = singleRawCore ? Fixed64.MinIncrement : Fixed64.Zero;
+        Vector3d touching = new(Fixed64.FromFraction(3, 2), Fixed64.Zero, Fixed64.Zero);
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            touching, Fixed64.Zero, Vector2d.Forward, length, Fixed64.Half, Fixed64.One,
+            out FixedContactAnchors contact));
+        Assert.Equal(Vector3d.Right, contact.Normal);
+        Assert.Equal(Fixed64.Zero, contact.Depth);
+        Assert.False(contact.DepthIsClamped);
+        Assert.True(contact.FirstAnchor.TryGetPoint(out Vector3d boxPoint));
+        Assert.True(contact.SecondAnchor.TryGetPoint(out Vector3d capsulePoint));
+        Assert.Equal(Fixed64.One, boxPoint.X);
+        Assert.Equal(boxPoint.X, capsulePoint.X);
+
+        Assert.False(box.TryGetCenteredCapsuleSlabContact(
+            touching + Vector3d.Right * Fixed64.MinIncrement,
+            Fixed64.Zero, Vector2d.Forward, length, Fixed64.Half, Fixed64.One, out _));
+    }
+
+    [Fact]
+    public void ContactAnchors_KeepTheSeparatingEndpointOfAOneRawCore()
+    {
+        var upsideDown = new FixedQuaternion(Fixed64.One, Fixed64.Zero, Fixed64.Zero, Fixed64.Zero);
+        var box = new FixedOrientedBox(Vector3d.Zero, upsideDown, Vector3d.One);
+        var center = new Vector3d(Fixed64.One + Fixed64.FromRaw(5), Fixed64.Zero,
+            -Fixed64.One - Fixed64.FromRaw(8));
+
+        // In half-raw units the closest endpoint is (10, -15) from the corner.
+        // Its squared distance is 325 and the squared radius is 324.
+        Assert.False(box.TryGetCenteredCapsuleSlabContact(
+            center, Fixed64.Zero, Vector2d.Forward, Fixed64.MinIncrement,
+            Fixed64.FromRaw(9), Fixed64.One, out _));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ContactAnchors_KeepUpperCornersWhenLocalYProjectsOntoTheSlab(bool rotateAroundZ)
+    {
+        FixedQuaternion quarterTurn = rotateAroundZ
+            ? new(Fixed64.Zero, Fixed64.Zero, Fixed64.One, Fixed64.One)
+            : new(Fixed64.One, Fixed64.Zero, Fixed64.Zero, Fixed64.One);
+        var box = new FixedOrientedBox(Vector3d.Zero, quarterTurn.Normalized, Vector3d.One);
+        Fixed64 x = Fixed64.One + Fixed64.FromRaw(5);
+        var center = new Vector3d(rotateAroundZ ? -x : x, Fixed64.Zero,
+            Fixed64.One + Fixed64.FromRaw(8));
+
+        // Only the projected corner on the positive local Y side sees the
+        // endpoint gap. The box faces individually overlap the slab.
+        Assert.False(box.TryGetCenteredCapsuleSlabContact(
+            center, Fixed64.Zero, Vector2d.Forward, Fixed64.MinIncrement,
+            Fixed64.FromRaw(9), Fixed64.One, out _));
+    }
+
+    [Fact]
+    public void ContactAnchors_KeepWorldUpFirstOnAZeroProjectionTie()
+    {
+        var upsideDown = new FixedQuaternion(Fixed64.One, Fixed64.Zero, Fixed64.Zero, Fixed64.Zero);
+        var box = new FixedOrientedBox(Vector3d.Zero, upsideDown, Vector3d.One);
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            Vector3d.Zero, Fixed64.Zero, Vector2d.Forward, Fixed64.Zero, Fixed64.Half, Fixed64.Half,
+            out FixedContactAnchors contact));
+        Assert.Equal(Vector3d.Up, contact.Normal);
+        Assert.Equal(Fixed64.FromFraction(3, 2), contact.Depth);
+        Assert.False(contact.DepthIsClamped);
+    }
+
     [Fact]
     public void ContactAnchors_CenterAxialTiesAndRetainRadialSupport()
     {

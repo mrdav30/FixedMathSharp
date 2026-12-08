@@ -162,15 +162,22 @@ internal static partial class WideOrientedBox
             }
         }
 
+        // A vertical local Y axis makes the upper and lower corners project to
+        // identical X/Z points. A zero-length core has one projected endpoint.
+        // Retain the first occurrence of each axis to preserve contact ties.
+        bool localYIsVertical = basis.Yx.IsZero && basis.Yz.IsZero;
+        int lastEndpointSign = capsuleAxisLength == Fixed64.Zero ? -1 : 1;
         for (int cornerIndex = 0;
             cornerIndex < FixedOrientedBox.CornerCount;
             cornerIndex++)
         {
+            if (localYIsVertical && (cornerIndex & 2) != 0)
+                continue;
             Vector3d localCorner = new(
                 (cornerIndex & 1) == 0 ? -halfExtents.X : halfExtents.X,
                 (cornerIndex & 2) == 0 ? -halfExtents.Y : halfExtents.Y,
                 (cornerIndex & 4) == 0 ? -halfExtents.Z : halfExtents.Z);
-            for (int endpointSign = -1; endpointSign <= 1; endpointSign += 2)
+            for (int endpointSign = -1; endpointSign <= lastEndpointSign; endpointSign += 2)
             {
                 WideAxis3 endpointAxis = GetCornerToCapsuleEndpointAxis(
                     center,
@@ -236,7 +243,9 @@ internal static partial class WideOrientedBox
         Fixed64 slabHalfThickness,
         ref RadialPenetration best)
     {
-        if (axis.IsZero)
+        // World up runs first. Later vertical axes scale the projection and its
+        // exact integer length equally, so they cannot separate or win a tie.
+        if (axis.X.IsZero && axis.Z.IsZero && best.HasValue)
             return true;
 
         Signed576 boxRadius = GetBoxProjectionRadiusNumerator(
