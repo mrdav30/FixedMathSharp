@@ -31,6 +31,26 @@ internal static partial class WideOrientedBox
             capsuleFrameRotation,
             out Vector2d capsuleAxisDirection);
         WideRationalBasis3d basis = new(orientation);
+        // In the identity/cardinal case, the first three axes also cover
+        // every later box and cross axis.
+        bool boxAxesCovered = orientation == FixedQuaternion.Identity
+            && ((capsuleAxisDirection.X == Fixed64.Zero) != (capsuleAxisDirection.Y == Fixed64.Zero));
+        if (boxAxesCovered && IsInsideBoxFootprint(center, slabCenter, halfExtents))
+        {
+            if (!TryGetInsideCardinalCapsuleSlabDepth(
+                    center, halfExtents, slabCenter, capsuleAxisDirection, capsuleAxisLength,
+                    capsuleRadius, slabHalfThickness, out WideAxis3 axis, out Fixed64 depth, out bool clamped))
+            {
+                contact = default;
+                return false;
+            }
+
+            contact = MaterializeCapsuleSlabContact(
+                center, orientation, halfExtents, basis, slabCenter, capsuleFrameRotation, localCapsuleAxisDirection,
+                capsuleAxisLength, capsuleRadius, slabHalfThickness, axis, depth, clamped);
+            return true;
+        }
+
         Signed320 commonDenominatorWide = WideArithmetic.MultiplySigned192(
             basis.Denominator,
             Signed192.Raw(Fixed64.Two));
@@ -106,11 +126,6 @@ internal static partial class WideOrientedBox
             return false;
         }
 
-        // With an identity box frame and an exactly cardinal planar direction,
-        // world up, the capsule axis, and its normal already cover every box
-        // and cross axis. Cardinal lengths and radial roots scale exactly.
-        bool boxAxesCovered = orientation == FixedQuaternion.Identity
-            && ((capsuleAxisDirection.X == Fixed64.Zero) != (capsuleAxisDirection.Y == Fixed64.Zero));
         int boxAxisCount = boxAxesCovered ? 0 : boxAxes.Length;
         for (int index = 0; index < boxAxisCount; index++)
         {
@@ -173,14 +188,8 @@ internal static partial class WideOrientedBox
         // Retain the first occurrence of each axis to preserve contact ties.
         bool localYIsVertical = basis.Yx.IsZero && basis.Yz.IsZero;
         int lastEndpointSign = capsuleAxisLength == Fixed64.Zero ? -1 : 1;
-        // Inside the footprint, both cardinal margins are nonnegative. The
-        // triangle inequality bounds each corner's normalized margin below by
-        // their minimum. With a nonnegative margin, flooring the planar roots
-        // cannot reduce the depth. Cardinal ratios are exact before rounding.
-        int cornerCount = boxAxesCovered && IsInsideBoxFootprint(center, slabCenter, halfExtents)
-            ? 0 : FixedOrientedBox.CornerCount;
         for (int cornerIndex = 0;
-            cornerIndex < cornerCount;
+            cornerIndex < FixedOrientedBox.CornerCount;
             cornerIndex++)
         {
             if (localYIsVertical && (cornerIndex & 2) != 0)
@@ -218,7 +227,88 @@ internal static partial class WideOrientedBox
             }
         }
 
-        WideAxis3 orientedAxis = best.Negate ? -best.Axis : best.Axis;
+        contact = MaterializeCapsuleSlabContact(
+            center, orientation, halfExtents, basis, slabCenter, capsuleFrameRotation, localCapsuleAxisDirection,
+            capsuleAxisLength, capsuleRadius, slabHalfThickness, best.Negate ? -best.Axis : best.Axis,
+            best.Depth, best.DepthIsClamped);
+        return true;
+    }
+
+    private static bool TryGetInsideCardinalCapsuleSlabDepth(
+        Vector3d center, Vector3d halfExtents, Vector3d slabCenter, Vector2d direction,
+        Fixed64 coreLength, Fixed64 radius, Fixed64 halfThickness,
+        out WideAxis3 axis, out Fixed64 depth, out bool clamped)
+    {
+        // Inside the closed footprint, the two planar margins are nonnegative.
+        // The triangle inequality bounds every corner depth below by the
+        // smaller cardinal depth, even after flooring the planar roots.
+        // In cardinal directions both roots are exact and axis length cancels.
+        Signed192 up = GetCardinalDepthNumerator(center.Y, slabCenter.Y, halfExtents.Y, halfThickness);
+        if (up.Sign < 0)
+        {
+            axis = default;
+            depth = default;
+            clamped = false;
+            return false;
+        }
+
+        Signed192 x = GetCardinalDepthNumerator(center.X, slabCenter.X, halfExtents.X, radius);
+        Signed192 z = GetCardinalDepthNumerator(center.Z, slabCenter.Z, halfExtents.Z, radius);
+        bool alongZ = direction.X == Fixed64.Zero;
+        Fixed64 directionComponent = alongZ ? direction.Y : direction.X;
+        Signed192 component = Signed192.Raw(directionComponent);
+        Signed192 core = WideArithmetic.Absolute(Fixed64.GetExactRawProduct(directionComponent, coreLength));
+        Signed192 axial = WideArithmetic.AddSigned192(alongZ ? z : x, core);
+        Signed192 transverse = alongZ ? x : z;
+        Signed192 best = up;
+        axis = new(default, Signed320.One, default);
+        if (slabCenter.Y < center.Y)
+            axis = -axis;
+
+        // Rounding and clamping are monotone. The exact minimum preserves the
+        // general pass's tie order: world up, capsule axis, then its normal.
+        if (WideArithmetic.CompareMagnitude(axial, best) < 0)
+        {
+            best = axial;
+            axis = alongZ
+                ? new(default, default, OrientCardinalComponent(component, center.Z, slabCenter.Z))
+                : new(OrientCardinalComponent(component, center.X, slabCenter.X), default, default);
+        }
+        if (WideArithmetic.CompareMagnitude(transverse, best) < 0)
+        {
+            best = transverse;
+            axis = alongZ
+                ? new(OrientCardinalComponent(component, center.X, slabCenter.X), default, default)
+                : new(default, default, OrientCardinalComponent(WideArithmetic.Negate(component), center.Z, slabCenter.Z));
+        }
+
+        clamped = !Fixed64.TryGetSignedRawRatio(best, Signed192.Raw(Fixed64.Two), out depth);
+        if (clamped)
+            depth = Fixed64.MaxValue;
+        return true;
+    }
+
+    private static Signed192 GetCardinalDepthNumerator(Fixed64 center, Fixed64 slab, Fixed64 extent, Fixed64 padding)
+    {
+        Signed192 delta = WideArithmetic.SubtractSigned192(Signed192.Raw(slab), Signed192.Raw(center));
+        Signed192 span = WideArithmetic.AddSigned192(Signed192.Raw(extent), Signed192.Raw(padding));
+        Signed192 margin = WideArithmetic.SubtractSigned192(span, WideArithmetic.Absolute(delta));
+        // Use twice the Q32.32 unit as the shared divisor to retain fractions
+        // of a raw unit until the winning depth is materialized.
+        Signed192 scaled = WideArithmetic.ShiftLeftSigned192By32(margin);
+        return WideArithmetic.AddSigned192(scaled, scaled);
+    }
+
+    private static Signed320 OrientCardinalComponent(Signed192 component, Fixed64 center, Fixed64 slab) =>
+        Signed320.ExtendValue((component.Sign < 0 ? slab > center : slab < center)
+            ? WideArithmetic.Negate(component) : component);
+
+    private static FixedContactAnchors MaterializeCapsuleSlabContact(
+        Vector3d center, FixedQuaternion orientation, Vector3d halfExtents, WideRationalBasis3d basis,
+        Vector3d slabCenter, Fixed64 capsuleFrameRotation, Vector2d localCapsuleAxisDirection,
+        Fixed64 capsuleAxisLength, Fixed64 capsuleRadius, Fixed64 slabHalfThickness, WideAxis3 orientedAxis,
+        Fixed64 depth, bool clamped)
+    {
         Vector3d normal = WideNormalization.GetNormalized(
             Signed576.ExtendValue(orientedAxis.X),
             Signed576.ExtendValue(orientedAxis.Y),
@@ -233,13 +323,12 @@ internal static partial class WideOrientedBox
             capsuleAxisLength,
             capsuleRadius,
             slabHalfThickness);
-        contact = new FixedContactAnchors(
+        return new FixedContactAnchors(
             new FixedPointAnchor(center, orientation, boxLocalPoint),
             slabAnchor,
             normal,
-            best.Depth,
-            best.DepthIsClamped);
-        return true;
+            depth,
+            clamped);
     }
 
     private static bool IsInsideBoxFootprint(Vector3d boxCenter, Vector3d slabCenter, Vector3d halfExtents) =>

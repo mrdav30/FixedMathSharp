@@ -7,6 +7,85 @@ namespace FixedMathSharp.Tests.Bounds;
 public sealed class FixedOrientedBoxCapsuleSlabTests
 {
     [Theory]
+    [InlineData(false, -1)]
+    [InlineData(false, 1)]
+    [InlineData(true, -1)]
+    [InlineData(true, 1)]
+    public void ContactAnchors_RetainTheRepresentedCardinalCoreLength(bool alongZ, int componentOffset)
+    {
+        var extents = alongZ ? new Vector3d(2, 2, 1) : new Vector3d(1, 2, 2);
+        var box = new FixedOrientedBox(Vector3d.Zero, FixedQuaternion.Identity, extents);
+        Fixed64 component = Fixed64.One + Fixed64.FromRaw(componentOffset);
+        Vector2d direction = (alongZ ? -Vector2d.Forward : -Vector2d.Right) * component;
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            Vector3d.Zero, Fixed64.Zero, direction, Fixed64.Two, Fixed64.Half, Fixed64.Two,
+            out FixedContactAnchors contact));
+
+        Vector3d axis = alongZ ? -Vector3d.Forward : -Vector3d.Right;
+        Vector3d transverse = alongZ ? -Vector3d.Right : Vector3d.Forward;
+        Fixed64 tiedDepth = Fixed64.FromFraction(5, 2);
+        Assert.Equal(componentOffset < 0 ? axis : transverse, contact.Normal);
+        Assert.Equal(componentOffset < 0 ? tiedDepth - Fixed64.MinIncrement : tiedDepth, contact.Depth);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ContactAnchors_ClampOnlyTheOverflowingCardinalWinner(bool halfRawOverflow)
+    {
+        var extents = new Vector3d(Fixed64.MaxValue - Fixed64.One, Fixed64.MaxValue, Fixed64.MaxValue);
+        var box = new FixedOrientedBox(Vector3d.Zero, FixedQuaternion.Identity, extents);
+        Fixed64 coreLength = halfRawOverflow ? Fixed64.MinIncrement : Fixed64.Zero;
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            Vector3d.Zero, Fixed64.Zero, Vector2d.Right, coreLength, Fixed64.One, Fixed64.One,
+            out FixedContactAnchors contact));
+
+        Assert.Equal(Vector3d.Right, contact.Normal);
+        Assert.Equal(Fixed64.MaxValue, contact.Depth);
+        Assert.Equal(halfRawOverflow, contact.DepthIsClamped);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void ContactAnchors_OrientTheCardinalWinnerTowardTheSlab(int side)
+    {
+        var box = new FixedOrientedBox(Vector3d.Zero, FixedQuaternion.Identity, new Vector3d(1, 2, 2));
+        Vector3d normal = Vector3d.Right * (Fixed64)side;
+        Vector2d direction = -Vector2d.Right * (Fixed64)side;
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            normal * Fixed64.Half, Fixed64.Zero, direction, Fixed64.One, Fixed64.Half, Fixed64.One,
+            out FixedContactAnchors contact));
+
+        Assert.Equal(normal, contact.Normal);
+        Assert.Equal(Fixed64.FromFraction(3, 2), contact.Depth);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ContactAnchors_CompareCardinalVerticalReachAcrossScalarLimits(bool separated)
+    {
+        var boxCenter = new Vector3d(Fixed64.Zero, separated ? Fixed64.MinValue : -Fixed64.MaxValue, Fixed64.Zero);
+        var slabCenter = new Vector3d(Fixed64.Zero, Fixed64.MaxValue, Fixed64.Zero);
+        var extents = new Vector3d(Fixed64.One, Fixed64.MaxValue, Fixed64.One);
+        var box = new FixedOrientedBox(boxCenter, FixedQuaternion.Identity, extents);
+
+        Assert.Equal(!separated, box.TryGetCenteredCapsuleSlabContact(
+            slabCenter, Fixed64.Zero, Vector2d.Forward, Fixed64.Zero, Fixed64.Half, Fixed64.MaxValue,
+            out FixedContactAnchors contact));
+        if (!separated)
+        {
+            Assert.Equal(Fixed64.Zero, contact.Depth);
+            Assert.Equal(Vector3d.Up, contact.Normal);
+            Assert.False(contact.DepthIsClamped);
+        }
+    }
+
+    [Theory]
     [InlineData(0, false, false)]
     [InlineData(1, false, true)]
     [InlineData(0, true, false)]
@@ -291,6 +370,14 @@ public sealed class FixedOrientedBoxCapsuleSlabTests
         Assert.False(box.TryGetCenteredCapsuleSlabContact(
             new Vector3d(Fixed64.Zero, (Fixed64)3, Fixed64.Zero),
             Fixed64.Zero,
+            Vector2d.Right,
+            Fixed64.Two,
+            Fixed64.Half,
+            Fixed64.Half,
+            out _));
+        Assert.False(box.TryGetCenteredCapsuleSlabContact(
+            new Vector3d(Fixed64.Zero, (Fixed64)3, Fixed64.Zero),
+            Fixed64.Quarter,
             Vector2d.Right,
             Fixed64.Two,
             Fixed64.Half,
