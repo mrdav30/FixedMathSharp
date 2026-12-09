@@ -173,8 +173,14 @@ internal static partial class WideOrientedBox
         // Retain the first occurrence of each axis to preserve contact ties.
         bool localYIsVertical = basis.Yx.IsZero && basis.Yz.IsZero;
         int lastEndpointSign = capsuleAxisLength == Fixed64.Zero ? -1 : 1;
+        // Inside the footprint, both cardinal margins are nonnegative. The
+        // triangle inequality bounds each corner's normalized margin below by
+        // their minimum. With a nonnegative margin, flooring the planar roots
+        // cannot reduce the depth. Cardinal ratios are exact before rounding.
+        int cornerCount = boxAxesCovered && IsInsideBoxFootprint(center, slabCenter, halfExtents)
+            ? 0 : FixedOrientedBox.CornerCount;
         for (int cornerIndex = 0;
-            cornerIndex < FixedOrientedBox.CornerCount;
+            cornerIndex < cornerCount;
             cornerIndex++)
         {
             if (localYIsVertical && (cornerIndex & 2) != 0)
@@ -235,6 +241,12 @@ internal static partial class WideOrientedBox
             best.DepthIsClamped);
         return true;
     }
+
+    private static bool IsInsideBoxFootprint(Vector3d boxCenter, Vector3d slabCenter, Vector3d halfExtents) =>
+        Fixed64.TrySubtract(slabCenter.X, boxCenter.X, out Fixed64 x)
+        && x >= -halfExtents.X && x <= halfExtents.X
+        && Fixed64.TrySubtract(slabCenter.Z, boxCenter.Z, out Fixed64 z)
+        && z >= -halfExtents.Z && z <= halfExtents.Z;
 
     private static bool TryKeepCapsuleSlabAxis(
         WideAxis3 axis,
@@ -316,16 +328,14 @@ internal static partial class WideOrientedBox
         if (!best.HasValue
             || depth < best.Depth
             || (depth == best.Depth
-                && WideArithmetic.CompareRadialProjectionDepths(
+                && CompareCapsuleSlabAxisDepth(
+                    axis,
                     rational,
                     radialSquared,
-                    ToSigned576(Signed192.Signed(1L)),
                     squaredAxisLength,
-                    best.Rational,
-                    best.RadialNumerator,
-                    best.RadialDenominator,
-                    best.AxisSquared,
-                    commonDenominator) < 0))
+                    commonDenominator,
+                    capsuleRadius,
+                    best) < 0))
         {
             best = new RadialPenetration(
                 axis,
@@ -338,6 +348,38 @@ internal static partial class WideOrientedBox
                 squaredAxisLength);
         }
         return true;
+    }
+
+    private static int CompareCapsuleSlabAxisDepth(
+        in WideAxis3 axis, Signed576 rational, Signed832 radialSquared, Signed576 axisSquared,
+        Signed192 commonDenominator, Fixed64 capsuleRadius, in RadialPenetration best)
+    {
+        bool bestIsPlanar = best.Axis.Y.IsZero;
+        if (axis.Y.IsZero && (bestIsPlanar || best.RadialNumerator.IsZero))
+        {
+            // Normalization gives every planar axis the same radial contribution.
+            // Cancel it on both sides, or move it into the zero-radial depth's
+            // numerator. Its axis is vertical unless the capsule radius is zero.
+            Signed576 right = bestIsPlanar ? best.Rational : WideArithmetic.SubtractSigned576(
+                best.Rational,
+                WideArithmetic.MultiplySigned320(
+                    WideArithmetic.MultiplySigned192(commonDenominator, Signed192.Raw(capsuleRadius)),
+                    GetMagnitude(best.Axis.Y)));
+            Span<ulong> leftWords = stackalloc ulong[9];
+            Span<ulong> rightWords = stackalloc ulong[9];
+            Span<ulong> leftAxisWords = stackalloc ulong[9];
+            Span<ulong> rightAxisWords = stackalloc ulong[9];
+            WideArithmetic.GetMagnitude(rational, leftWords);
+            WideArithmetic.GetMagnitude(right, rightWords);
+            WideArithmetic.GetMagnitude(axisSquared, leftAxisWords);
+            WideArithmetic.GetMagnitude(best.AxisSquared, rightAxisWords);
+            return WideArithmetic.CompareSignedNormalizedMagnitudes(
+                leftWords, rational.Sign, leftAxisWords, rightWords, right.Sign, rightAxisWords);
+        }
+
+        return WideArithmetic.CompareRadialProjectionDepths(
+            rational, radialSquared, ToSigned576(Signed192.Signed(1L)), axisSquared,
+            best.Rational, best.RadialNumerator, best.RadialDenominator, best.AxisSquared, commonDenominator);
     }
 
     private static Signed576 GetPlanarAxisProjection(

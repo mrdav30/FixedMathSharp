@@ -7,6 +7,98 @@ namespace FixedMathSharp.Tests.Bounds;
 public sealed class FixedOrientedBoxCapsuleSlabTests
 {
     [Theory]
+    [InlineData(0, false, false)]
+    [InlineData(1, false, true)]
+    [InlineData(0, true, false)]
+    [InlineData(1, true, true)]
+    public void ContactAnchors_OrderPlanarAndVerticalDepthsWithinOneRawBin(
+        int offset, bool outsideFootprint, bool planarWins)
+    {
+        var box = new FixedOrientedBox(Vector3d.Zero, FixedQuaternion.Identity, Vector3d.One * Fixed64.Half);
+        Fixed64 displacement = outsideFootprint ? Fixed64.FromFraction(3, 4) : Fixed64.Zero;
+        var center = new Vector3d(displacement + Fixed64.FromRaw(offset), displacement, Fixed64.Zero);
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            center, Fixed64.Zero, Vector2d.Right, Fixed64.MinIncrement, Fixed64.Half, Fixed64.Half,
+            out FixedContactAnchors contact));
+
+        // The planar depth differs from the vertical depth by half a raw unit.
+        Assert.Equal(Fixed64.One - displacement, contact.Depth);
+        Assert.Equal(planarWins ? Vector3d.Right : Vector3d.Up, contact.Normal);
+    }
+
+    [Fact]
+    public void ContactAnchors_SelectTheShallowerPlanarAxisWithinOneRawBin()
+    {
+        var box = new FixedOrientedBox(Vector3d.Zero, FixedQuaternion.Identity, Vector3d.One * Fixed64.Half);
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            Vector3d.Zero, Fixed64.Zero, Vector2d.Forward, Fixed64.MinIncrement, Fixed64.Half, Fixed64.One,
+            out FixedContactAnchors contact));
+
+        // The axial depth rounds to one, but its exact depth is half a raw
+        // unit greater than the later planar normal's depth.
+        Assert.Equal(Fixed64.One, contact.Depth);
+        Assert.Equal(Vector3d.Right, contact.Normal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ContactAnchors_SelectTheShallowerTiltedAxisWithinOneRawBin(bool hasRadius)
+    {
+        var tilt = FixedQuaternion.FromEulerAnglesInDegrees((Fixed64)15, Fixed64.Zero, Fixed64.Zero);
+        Fixed64 raw = Fixed64.MinIncrement;
+        var box = new FixedOrientedBox(Vector3d.Zero, tilt, new Vector3d(raw, Fixed64.FromRaw(hasRadius ? 16 : 4), raw));
+        Vector3d center = hasRadius ? Vector3d.Zero : new(Fixed64.Zero, Fixed64.FromRaw(2), Fixed64.Zero);
+        Fixed64 radius = hasRadius ? Fixed64.FromRaw(8) : Fixed64.Zero;
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            center, Fixed64.Zero, Vector2d.Right, Fixed64.Zero, radius, raw, out FixedContactAnchors contact));
+
+        // The tilted local Z axis has less exact depth than the nearest planar
+        // candidate in the same rounded bin, even when the radius vanishes.
+        Assert.Equal(Fixed64.FromRaw(hasRadius ? 9 : 1), contact.Depth);
+        Assert.Equal(Fixed64.Zero, contact.Normal.X);
+        Assert.NotEqual(Fixed64.Zero, contact.Normal.Y);
+    }
+
+    [Theory]
+    [InlineData(false, -1)]
+    [InlineData(false, 1)]
+    [InlineData(true, -1)]
+    [InlineData(true, 1)]
+    public void ContactAnchors_KeepTheDepthBeyondEachFootprintEdge(bool alongZ, int sign)
+    {
+        var box = new FixedOrientedBox(Vector3d.Zero, FixedQuaternion.Identity, Vector3d.One * Fixed64.Half);
+        Vector3d normal = (alongZ ? Vector3d.Forward : Vector3d.Right) * (Fixed64)sign;
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            normal * Fixed64.FromFraction(3, 4), Fixed64.Zero, Vector2d.Forward, Fixed64.Zero,
+            Fixed64.Half, Fixed64.Half, out FixedContactAnchors contact));
+        Assert.Equal(normal, contact.Normal);
+        Assert.Equal(Fixed64.FromFraction(1, 4), contact.Depth);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ContactAnchors_KeepTheWideContactWhenFootprintOffsetOverflows(bool alongZ)
+    {
+        Vector3d axis = alongZ ? Vector3d.Forward : Vector3d.Right;
+        Vector3d extents = alongZ
+            ? new(Fixed64.One, Fixed64.One, Fixed64.MaxValue)
+            : new(Fixed64.MaxValue, Fixed64.One, Fixed64.One);
+        var box = new FixedOrientedBox(axis * Fixed64.MaxValue, FixedQuaternion.Identity, extents);
+
+        Assert.True(box.TryGetCenteredCapsuleSlabContact(
+            -axis, Fixed64.Zero, Vector2d.Forward, Fixed64.Zero,
+            Fixed64.Two, Fixed64.One, out FixedContactAnchors contact));
+        Assert.Equal(-axis, contact.Normal);
+        Assert.Equal(Fixed64.One, contact.Depth);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void ContactAnchors_KeepBoxFaceAxesForANearlyCardinalCapsule(bool gapAlongZ)
