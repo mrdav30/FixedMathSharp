@@ -56,12 +56,12 @@
 
   <!-- Dependencies and Package References -->
   <ItemGroup Condition="'$(DisableMemoryPack)' != 'true' And '$(UseLocalLsfStack)' != 'true'">
-    <PackageReference Include="Chronicler.Core" Version="2.0.0" />
+    <PackageReference Include="Chronicler.Core" Version="2.0.1" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(DisableMemoryPack)' == 'true' And '$(UseLocalLsfStack)' != 'true'">
-    <PackageReference Include="Chronicler.Core.Lean" Version="2.0.0" />
-    <PackageReference Include="Chronicler.MemoryPackShim" Version="2.0.0" />
+    <PackageReference Include="Chronicler.Core.Lean" Version="2.0.1" />
+    <PackageReference Include="Chronicler.MemoryPackShim" Version="2.0.1" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">

@@ -80,7 +80,7 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(DisableMemoryPack)' == 'true' And '$(UseLocalLsfStack)' != 'true'">
-		<PackageReference Include="Chronicler.MemoryPackShim" Version="2.0.0" />
+		<PackageReference Include="Chronicler.MemoryPackShim" Version="2.0.1" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(DisableMemoryPack)' == 'true' And '$(UseLocalLsfStack)' == 'true'">
@@ -89,7 +89,7 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.1'">
-		<PackageReference Include="System.Text.Json" Version="10.0.9" />
+		<PackageReference Include="System.Text.Json" Version="10.0.16" />
 	</ItemGroup>
 
 	<!-- Ensure LICENSE, README, & icon files are included in the NuGet package -->
@@ -108,7 +108,7 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(UseLocalLsfStack)' != 'true'">
-		<PackageReference Include="Chronicler.Diagnostics" Version="2.0.0" />
+		<PackageReference Include="Chronicler.Diagnostics" Version="2.0.1" />
 	</ItemGroup>
 	<ItemGroup Condition="'$(UseLocalLsfStack)' == 'true'">
 		<ProjectReference Include="..\..\..\Chronicler\src\Chronicler.Diagnostics\Chronicler.Diagnostics.csproj"
