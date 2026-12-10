@@ -21,6 +21,11 @@ body {
   object-fit: contain;
 }
 
+#navbar .bi-discord::before {
+  /* Let the link title supply the accessible name. */
+  content: "\f300" / "";
+}
+
 .fms-hero {
   margin-block: 1rem 2.5rem;
   padding: clamp(1.5rem, 4vw, 3rem);
@@ -104,4 +109,14 @@ body {
 
 .fms-card p {
   margin-bottom: 0;
+}
+
+.fms-package-table a {
+  overflow-wrap: anywhere;
+}
+
+.fms-discord-button {
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-hover-color: var(--bs-body-color);
+  --bs-btn-hover-bg: var(--bs-tertiary-bg);
 }

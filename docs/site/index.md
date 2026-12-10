@@ -50,6 +50,32 @@ description: Guides and API reference for deterministic Q32.32 math, transforms,
 - [Format diagnostic values](guides/diagnostics-formatting.md) separately from
   persisted state.
 
+## Package family
+
+FixedMathSharp packages target .NET Standard 2.1 and .NET 10. Match the
+Chronicler and FluentAssertions companion packages to your core profile.
+
+<div class="fms-package-table">
+
+| Packages                                                                                                                                                                                                         | Use them for                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| [FixedMathSharp](https://www.nuget.org/packages/FixedMathSharp)<br>[FixedMathSharp.Lean](https://www.nuget.org/packages/FixedMathSharp.Lean)                                                                     | Fixed-point math and geometry            |
+| [FixedMathSharp.Chronicler](https://www.nuget.org/packages/FixedMathSharp.Chronicler)<br>[FixedMathSharp.Chronicler.Lean](https://www.nuget.org/packages/FixedMathSharp.Chronicler.Lean)                         | Record hashes and exact time conversions |
+| [FixedMathSharp.FluentAssertions](https://www.nuget.org/packages/FixedMathSharp.FluentAssertions)<br>[FixedMathSharp.FluentAssertions.Lean](https://www.nuget.org/packages/FixedMathSharp.FluentAssertions.Lean) | Assertions for fixed-point tests         |
+
+</div>
+
+Standard includes MemoryPack support. Lean provides the same math API without a
+direct MemoryPack dependency.
+
+## Join the community
+
+Ask questions, share what you’re building, and talk with other LSF developers.
+
+<p class="mb-4">
+  <a class="btn btn-outline-secondary fms-discord-button" href="https://discord.gg/mhwK2QFNBA"><i class="bi bi-discord me-2" aria-hidden="true"></i>Join us on Discord</a>
+</p>
+
 ## Part of the LSF ecosystem
 
 FixedMathSharp provides deterministic math for libraries, games, simulations,

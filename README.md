@@ -2,11 +2,12 @@
 
 ![FixedMathSharp icon](icon.png)
 
+**Deterministic fixed-point math**
+
 [![Build](https://github.com/mrdav30/FixedMathSharp/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/mrdav30/FixedMathSharp/actions/workflows/build-and-test.yml)
-[![Coverage](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fmrdav30.github.io%2FFixedMathSharp%2Fcoverage%2FSummary.json&query=%24.summary.branchcoverage&suffix=%25&label=coverage&color=brightgreen)](https://mrdav30.github.io/FixedMathSharp/coverage/)
-[![NuGet](https://img.shields.io/nuget/v/FixedMathSharp.svg)](https://www.nuget.org/packages/FixedMathSharp)
+[![Coverage](https://mrdav30.github.io/FixedMathSharp/coverage/badge_branchcoverage.svg)](https://mrdav30.github.io/FixedMathSharp/coverage/)
 [![License](https://img.shields.io/github/license/mrdav30/FixedMathSharp.svg)](LICENSE)
-[![API](https://img.shields.io/badge/docs-API-f4511e)](https://mrdav30.github.io/FixedMathSharp/)
+[![API](https://img.shields.io/badge/docs-guides%20%26%20API-f4511e)](https://mrdav30.github.io/FixedMathSharp/)
 [![Discord](https://img.shields.io/badge/discord-join%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/mhwK2QFNBA)
 
 FixedMathSharp is an engine-agnostic Q32.32 math library for .NET games,
@@ -30,13 +31,9 @@ Vector3d displacement = velocity * tick;
 
 ## Pick a package
 
-| Package                                                                                                                                                                           | Use it for                                               |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| [FixedMathSharp](https://www.nuget.org/packages/FixedMathSharp)                                                                                                                   | Core math with MemoryPack support                        |
-| [FixedMathSharp.Lean](https://www.nuget.org/packages/FixedMathSharp.Lean)                                                                                                         | The same math API without a direct MemoryPack dependency |
-| [FixedMathSharp.Chronicler](https://www.nuget.org/packages/FixedMathSharp.Chronicler) and [Lean](https://www.nuget.org/packages/FixedMathSharp.Chronicler.Lean)                   | Record hashes and exact simulation-time conversions      |
-| [FixedMathSharp.FluentAssertions](https://www.nuget.org/packages/FixedMathSharp.FluentAssertions) and [Lean](https://www.nuget.org/packages/FixedMathSharp.FluentAssertions.Lean) | Assertions for fixed-point tests                         |
-
+See the
+[package family](https://mrdav30.github.io/FixedMathSharp/#package-family) for
+Standard and Lean packages, Chronicler integration, and fixed-point assertions.
 Packages target .NET Standard 2.1 and .NET 10. Unity users can install
 [FixedMathSharp-Unity](https://github.com/mrdav30/FixedMathSharp-Unity).
 

@@ -15,16 +15,10 @@ Most applications should start here:
 dotnet add package FixedMathSharp
 ```
 
-| If you need...                                            | Choose...                                                               |
-| --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Core math with MemoryPack support                         | `FixedMathSharp`                                                        |
-| Core math without a direct MemoryPack dependency          | `FixedMathSharp.Lean`                                                   |
-| Record hashes or exact Chronicler simulation-time interop | `FixedMathSharp.Chronicler` or `.Lean`                                  |
-| FluentAssertions helpers for fixed-point tests            | `FixedMathSharp.FluentAssertions` or `.Lean`                            |
-| Unity packages and Unity-specific interop                 | [FixedMathSharp-Unity](https://github.com/mrdav30/FixedMathSharp-Unity) |
-
-Pair standard companion packages with `FixedMathSharp`, and Lean companion
-packages with `FixedMathSharp.Lean`.
+See the [package family](../index.md#package-family) to compare Standard and
+Lean packages and choose a matching companion package. For Unity-specific
+interop, use
+[FixedMathSharp-Unity](https://github.com/mrdav30/FixedMathSharp-Unity).
 
 See the [companion guide](chronicler.md) for exact duration conversions and
 complete-step counting.
