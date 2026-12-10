@@ -8,7 +8,7 @@
 namespace FixedMathSharp.Geometry;
 
 /// <content>
-/// Exact strict sphere overlap with local-+Y finite solids, without materializing
+/// Exact sphere overlap with local-+Y finite solids, without materializing
 /// surface coordinates, distances, normals, or contact anchors.
 /// </content>
 internal static partial class WideFiniteAxisIntersection
@@ -24,9 +24,22 @@ internal static partial class WideFiniteAxisIntersection
     /// </remarks>
     internal static bool DoesCenteredFiniteCylinderPenetrateSphere(
         Vector3d center, FixedQuaternion rotation, Fixed64 height, Fixed64 radius,
-        Vector3d sphereCenter, Fixed64 sphereRadius)
+        Vector3d sphereCenter, Fixed64 sphereRadius) =>
+        DoesCenteredFiniteCylinderOverlapSphere(center, rotation, height, radius, sphereCenter, sphereRadius, strict: true);
+
+    /// <summary>Tests inclusive sphere overlap in the cylinder's authoritative rigid frame.</summary>
+    internal static bool DoesCenteredFiniteCylinderOverlapSphere(
+        Vector3d center, FixedQuaternion rotation, Fixed64 height, Fixed64 radius,
+        Vector3d sphereCenter, Fixed64 sphereRadius) =>
+        DoesCenteredFiniteCylinderOverlapSphere(center, rotation, height, radius, sphereCenter, sphereRadius, strict: false);
+
+    private static bool DoesCenteredFiniteCylinderOverlapSphere(
+        Vector3d center, FixedQuaternion rotation, Fixed64 height, Fixed64 radius,
+        Vector3d sphereCenter, Fixed64 sphereRadius, bool strict)
     {
-        GetStrictSphereLocalPoint(sphereCenter, center, rotation,
+        // Comparison signs are -1, 0, or 1. Only inclusive overlap admits zero.
+        int boundary = strict ? 0 : 1;
+        GetFiniteSphereLocalPoint(sphereCenter, center, rotation,
             out Signed192 y, out Signed192 denominator, out Signed320 radialSquared);
         Signed192 extent = Signed192.NarrowProven(WideArithmetic.MultiplySigned192(
             Signed192.Raw(height), denominator));
@@ -38,7 +51,7 @@ internal static partial class WideFiniteAxisIntersection
             Signed192.Raw(radius), denominator));
         Signed320 radiusSquared = WideArithmetic.MultiplySigned192(scaledRadius, scaledRadius);
         int radialComparison = WideArithmetic.SubtractSigned320(radialSquared, radiusSquared).Sign;
-        if (axialGap.Sign < 0 && radialComparison < 0)
+        if (axialGap.Sign < boundary && radialComparison < boundary)
             return true;
         if (sphereRadius == Fixed64.Zero)
             return false;
@@ -46,19 +59,19 @@ internal static partial class WideFiniteAxisIntersection
         if (axialGap.Sign <= 0)
         {
             // Within the cap interval the exact distance is max(rho-r,0).
-            // Comparing rho < r+s avoids the rim radical altogether.
+            // Comparing rho with r+s avoids the rim radical altogether.
             Signed192 radiusSum = WideArithmetic.AddSigned192(
                 Signed192.Raw(radius), Signed192.Raw(sphereRadius));
             Signed192 expandedRadius = Signed192.NarrowProven(
                 WideArithmetic.MultiplySigned192(radiusSum, denominator));
             return WideArithmetic.SubtractSigned320(radialSquared,
-                WideArithmetic.MultiplySigned192(expandedRadius, expandedRadius)).Sign < 0;
+                WideArithmetic.MultiplySigned192(expandedRadius, expandedRadius)).Sign < boundary;
         }
 
         Signed192 scaledSphereRadius = Signed192.NarrowProven(WideArithmetic.MultiplySigned192(
             Signed192.Raw(sphereRadius), denominator));
-        return IsStrictSphereDiskDistanceLess(radialSquared, scaledRadius,
-            radiusSquared, axialGap, scaledSphereRadius);
+        return CompareSphereDiskDistance(radialSquared, scaledRadius,
+            radiusSquared, axialGap, scaledSphereRadius) < boundary;
     }
 
     /// <summary>
@@ -72,9 +85,21 @@ internal static partial class WideFiniteAxisIntersection
     /// </remarks>
     internal static bool DoesCenteredFiniteConePenetrateSphere(
         Vector3d center, FixedQuaternion rotation, Fixed64 height, Fixed64 radius,
-        Vector3d sphereCenter, Fixed64 sphereRadius)
+        Vector3d sphereCenter, Fixed64 sphereRadius) =>
+        DoesCenteredFiniteConeOverlapSphere(center, rotation, height, radius, sphereCenter, sphereRadius, strict: true);
+
+    /// <summary>Tests inclusive sphere overlap in the cone's authoritative rigid frame.</summary>
+    internal static bool DoesCenteredFiniteConeOverlapSphere(
+        Vector3d center, FixedQuaternion rotation, Fixed64 height, Fixed64 radius,
+        Vector3d sphereCenter, Fixed64 sphereRadius) =>
+        DoesCenteredFiniteConeOverlapSphere(center, rotation, height, radius, sphereCenter, sphereRadius, strict: false);
+
+    private static bool DoesCenteredFiniteConeOverlapSphere(
+        Vector3d center, FixedQuaternion rotation, Fixed64 height, Fixed64 radius,
+        Vector3d sphereCenter, Fixed64 sphereRadius, bool strict)
     {
-        GetStrictSphereLocalPoint(sphereCenter, center, rotation,
+        int boundary = strict ? 0 : 1;
+        GetFiniteSphereLocalPoint(sphereCenter, center, rotation,
             out Signed192 y, out Signed192 denominator, out Signed320 radialSquared);
         Signed192 h = Signed192.Raw(height);
         Signed192 r = Signed192.Raw(radius);
@@ -87,9 +112,9 @@ internal static partial class WideFiniteAxisIntersection
         Signed320 apexAxialSquared = WideArithmetic.MultiplySigned192(belowApex, belowApex);
         Signed576 radialHeightSquared = WideArithmetic.MultiplySigned576(
             WideArithmetic.MultiplySigned320(radialSquared, heightSquared), 4L);
-        if (aboveBase.Sign > 0 && belowApex.Sign > 0
+        if (aboveBase.Sign > -boundary && belowApex.Sign > -boundary
             && WideArithmetic.SubtractSigned576(radialHeightSquared,
-                WideArithmetic.MultiplySigned320(apexAxialSquared, radiusSquared)).Sign < 0)
+                WideArithmetic.MultiplySigned320(apexAxialSquared, radiusSquared)).Sign < boundary)
         {
             return true;
         }
@@ -99,9 +124,9 @@ internal static partial class WideFiniteAxisIntersection
         Signed192 scaledRadius = Signed192.NarrowProven(WideArithmetic.MultiplySigned192(r, denominator));
         Signed192 scaledSphereRadius = Signed192.NarrowProven(WideArithmetic.MultiplySigned192(
             Signed192.Raw(sphereRadius), denominator));
-        if (IsStrictSphereDiskDistanceLess(radialSquared, scaledRadius,
+        if (CompareSphereDiskDistance(radialSquared, scaledRadius,
                 WideArithmetic.MultiplySigned192(scaledRadius, scaledRadius),
-                aboveBase, scaledSphereRadius))
+                aboveBase, scaledSphereRadius) < boundary)
         {
             return true;
         }
@@ -117,26 +142,26 @@ internal static partial class WideFiniteAxisIntersection
         Signed320 parameterRadical = Signed320.ExtendValue(WideArithmetic.SubtractSigned192(
             default, WideArithmetic.AddSigned192(r, r)));
         // Side projection from the base rim: h*(2*y+h*D)+2*r*r*D-2*r*sqrt(Q).
-        if (CompareStrictSphereRadical(Signed576.ExtendValue(parameter),
+        if (CompareFiniteSphereRadical(Signed576.ExtendValue(parameter),
                 parameterRadical, radialSquared) <= 0)
         {
             return false; // The base-disk test already covered the shared rim.
         }
         Signed320 endpoint = WideArithmetic.MultiplySigned192(
             WideArithmetic.AddSigned192(sideSquared, sideSquared), denominator);
-        if (CompareStrictSphereRadical(Signed576.ExtendValue(
+        if (CompareFiniteSphereRadical(Signed576.ExtendValue(
                 WideArithmetic.SubtractSigned320(parameter, endpoint)),
                 parameterRadical, radialSquared) >= 0)
         {
             Signed320 apexDistance = WideArithmetic.AddSigned320(
-                TwiceStrictSphereValue(TwiceStrictSphereValue(radialSquared)), apexAxialSquared);
-            Signed320 sphereBound = TwiceStrictSphereValue(TwiceStrictSphereValue(
+                TwiceFiniteSphereValue(TwiceFiniteSphereValue(radialSquared)), apexAxialSquared);
+            Signed320 sphereBound = TwiceFiniteSphereValue(TwiceFiniteSphereValue(
                 WideArithmetic.MultiplySigned192(scaledSphereRadius, scaledSphereRadius)));
-            return WideArithmetic.SubtractSigned320(apexDistance, sphereBound).Sign < 0;
+            return WideArithmetic.SubtractSigned320(apexDistance, sphereBound).Sign < boundary;
         }
 
         // Interior side: [2*h*sqrt(Q) - r*(h*D-2*y)]^2
-        //                  < 4*(s*D)^2*(h*h+r*r).
+        // compared against 4*(s*D)^2*(h*h+r*r).
         Signed320 offset = WideArithmetic.MultiplySigned192(r,
             WideArithmetic.SubtractSigned192(default, belowApex));
         Signed576 rational = WideArithmetic.AddSigned576(radialHeightSquared,
@@ -148,10 +173,10 @@ internal static partial class WideFiniteAxisIntersection
         Signed576 coefficient = WideArithmetic.MultiplySigned576(
             WideArithmetic.MultiplySigned320(offset, h), 4L);
         // The coefficient is below 2^261; narrowing does not discard any value.
-        return CompareStrictSphereRadical(rational, Signed320.NarrowValue(coefficient), radialSquared) < 0;
+        return CompareFiniteSphereRadical(rational, Signed320.NarrowValue(coefficient), radialSquared) < boundary;
     }
 
-    private static void GetStrictSphereLocalPoint(
+    private static void GetFiniteSphereLocalPoint(
         Vector3d point, Vector3d center, FixedQuaternion rotation,
         out Signed192 y, out Signed192 denominator, out Signed320 radialSquared)
     {
@@ -161,31 +186,31 @@ internal static partial class WideFiniteAxisIntersection
             WideArithmetic.MultiplySigned192(x, x), WideArithmetic.MultiplySigned192(z, z));
     }
 
-    private static bool IsStrictSphereDiskDistanceLess(
+    private static int CompareSphereDiskDistance(
         Signed320 radialSquared, Signed192 scaledRadius, Signed320 radiusSquared,
         Signed192 doubledAxialDistance, Signed192 scaledSphereRadius)
     {
         Signed320 axialSquared = WideArithmetic.MultiplySigned192(
             doubledAxialDistance, doubledAxialDistance);
-        Signed320 sphereBound = TwiceStrictSphereValue(TwiceStrictSphereValue(
+        Signed320 sphereBound = TwiceFiniteSphereValue(TwiceFiniteSphereValue(
             WideArithmetic.MultiplySigned192(scaledSphereRadius, scaledSphereRadius)));
         if (WideArithmetic.SubtractSigned320(radialSquared, radiusSquared).Sign <= 0)
-            return WideArithmetic.SubtractSigned320(axialSquared, sphereBound).Sign < 0;
+            return WideArithmetic.SubtractSigned320(axialSquared, sphereBound).Sign;
 
         Signed320 rational = WideArithmetic.SubtractSigned320(
             WideArithmetic.AddSigned320(axialSquared,
-                TwiceStrictSphereValue(TwiceStrictSphereValue(
+                TwiceFiniteSphereValue(TwiceFiniteSphereValue(
                     WideArithmetic.AddSigned320(radialSquared, radiusSquared)))), sphereBound);
         Signed192 negativeRadius = WideArithmetic.SubtractSigned192(default, scaledRadius);
-        Signed320 coefficient = TwiceStrictSphereValue(TwiceStrictSphereValue(
-            TwiceStrictSphereValue(Signed320.ExtendValue(negativeRadius))));
-        return CompareStrictSphereRadical(Signed576.ExtendValue(rational), coefficient, radialSquared) < 0;
+        Signed320 coefficient = TwiceFiniteSphereValue(TwiceFiniteSphereValue(
+            TwiceFiniteSphereValue(Signed320.ExtendValue(negativeRadius))));
+        return CompareFiniteSphereRadical(Signed576.ExtendValue(rational), coefficient, radialSquared);
     }
 
-    private static Signed320 TwiceStrictSphereValue(Signed320 value) =>
+    private static Signed320 TwiceFiniteSphereValue(Signed320 value) =>
         WideArithmetic.AddSigned320(value, value);
 
-    private static int CompareStrictSphereRadical(
+    private static int CompareFiniteSphereRadical(
         Signed576 rational, Signed320 coefficient, Signed320 radicand)
     {
         int rationalSign = rational.Sign;

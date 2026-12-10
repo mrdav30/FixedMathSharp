@@ -37,6 +37,66 @@ public sealed class CenteredFiniteSphereStrictOverlapTests
     }
 
     [Theory]
+    [InlineData(3, 0, 0, 2, true)] // Side.
+    [InlineData(0, 3, 0, 2, true)] // Cap.
+    [InlineData(4, 5, 0, 5, true)] // Rim: 3-4-5 triangle.
+    [InlineData(4, 5, 1, 5, false)]
+    [InlineData(0, 0, 0, 0, true)]
+    [InlineData(1, 0, 0, 0, true)]
+    [InlineData(0, 1, 0, 0, true)]
+    [InlineData(1, 0, 1, 0, false)]
+    public void CylinderInclusiveOverlap_ClassifiesTangentAndPointQueries(
+        long x, long y, long z, long sphereRadius, bool expected)
+    {
+        Assert.Equal(expected, WideFiniteAxisIntersection.DoesCenteredFiniteCylinderOverlapSphere(
+            Vector3d.Zero, FixedQuaternion.Identity, Raw(2), Raw(1), Point(x, y, z), Raw(sphereRadius)));
+    }
+
+    [Theory]
+    [InlineData(0, -9, 0, 5, true)] // Base.
+    [InlineData(9, -8, 0, 5, true)] // Rim: 3-4-5 triangle.
+    [InlineData(9, -8, 1, 5, false)]
+    [InlineData(7, 3, 0, 5, true)] // Side: (3, 0) + (4, 3) in the meridian plane.
+    [InlineData(7, 3, 1, 5, false)]
+    [InlineData(0, 9, 0, 5, true)] // Apex.
+    [InlineData(1, 9, 0, 5, false)]
+    [InlineData(0, 0, 0, 0, true)]
+    [InlineData(3, 0, 0, 0, true)]
+    [InlineData(0, -4, 0, 0, true)]
+    [InlineData(0, 4, 0, 0, true)]
+    [InlineData(3, 0, 1, 0, false)]
+    public void ConeInclusiveOverlap_ClassifiesTangentAndPointQueries(
+        long x, long y, long z, long sphereRadius, bool expected)
+    {
+        Assert.Equal(expected, WideFiniteAxisIntersection.DoesCenteredFiniteConeOverlapSphere(
+            Vector3d.Zero, FixedQuaternion.Identity, Raw(8), Raw(6), Point(x, y, z), Raw(sphereRadius)));
+    }
+
+    [Fact]
+    public void InclusiveOverlap_RejectsSubRawGapsBeyondTangency()
+    {
+        Vector3d cylinderTangent = new(Fixed64.Two, Fixed64.Zero, Fixed64.Zero);
+        Vector3d coneTangent = new(Fixed64.Zero, Fixed64.Two, Fixed64.Zero);
+        Assert.True(WideFiniteAxisIntersection.DoesCenteredFiniteCylinderOverlapSphere(
+            Vector3d.Zero, FixedQuaternion.Identity, Fixed64.Two, Fixed64.One, cylinderTangent, Fixed64.One));
+        Assert.False(WideFiniteAxisIntersection.DoesCenteredFiniteCylinderOverlapSphere(
+            Vector3d.Zero, FixedQuaternion.Identity, Fixed64.Two, Fixed64.One, cylinderTangent + Point(0, 0, 1), Fixed64.One));
+        Assert.True(WideFiniteAxisIntersection.DoesCenteredFiniteConeOverlapSphere(
+            Vector3d.Zero, FixedQuaternion.Identity, Fixed64.Two, Fixed64.One, coneTangent, Fixed64.One));
+        Assert.False(WideFiniteAxisIntersection.DoesCenteredFiniteConeOverlapSphere(
+            Vector3d.Zero, FixedQuaternion.Identity, Fixed64.Two, Fixed64.One, coneTangent + Point(1, 0, 0), Fixed64.One));
+    }
+
+    [Fact]
+    public void InclusiveOverlap_ContainsPointsOnZeroRadiusAxis()
+    {
+        Assert.True(WideFiniteAxisIntersection.DoesCenteredFiniteCylinderOverlapSphere(
+            Vector3d.Zero, FixedQuaternion.Identity, Raw(1), Fixed64.Zero, Vector3d.Zero, Fixed64.Zero));
+        Assert.True(WideFiniteAxisIntersection.DoesCenteredFiniteConeOverlapSphere(
+            Vector3d.Zero, FixedQuaternion.Identity, Raw(1), Fixed64.Zero, Vector3d.Zero, Fixed64.Zero));
+    }
+
+    [Theory]
     [InlineData(3, 0, 0, 2, false)]
     [InlineData(3, 0, 0, 3, true)]
     [InlineData(0, 3, 0, 2, false)]
