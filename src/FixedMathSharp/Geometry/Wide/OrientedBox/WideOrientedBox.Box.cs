@@ -45,6 +45,20 @@ internal static partial class WideOrientedBox
 
     #endregion
 
+    private static bool IsPointStrictlyInsideBox(
+        Vector3d point, Vector3d center, FixedQuaternion rotation, Vector3d halfExtents)
+    {
+        GetRelativeLocalPointNumerators(point, center, rotation,
+            out Signed192 x, out Signed192 y, out Signed192 z, out Signed192 denominator);
+        return IsStrictBoxCoordinateInside(x, halfExtents.X, denominator)
+            && IsStrictBoxCoordinateInside(y, halfExtents.Y, denominator)
+            && IsStrictBoxCoordinateInside(z, halfExtents.Z, denominator);
+    }
+
+    private static bool IsStrictBoxCoordinateInside(Signed192 coordinate, Fixed64 extent, Signed192 denominator) =>
+        WideArithmetic.CompareMagnitude(Signed320.ExtendValue(coordinate),
+            WideArithmetic.MultiplySigned192(Signed192.Raw(extent), denominator)) < 0;
+
     internal static bool TryGetContact(
         Vector3d firstCenter,
         FixedQuaternion firstOrientation,

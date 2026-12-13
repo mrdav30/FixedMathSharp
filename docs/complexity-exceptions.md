@@ -705,6 +705,10 @@ physical-chart materialization.
 | `WideTriangleRelations.TryMaterializeScaledEdge(...)`                        |         12 | The selected exact finite edge ratio materializes relative to the requested chart only after closed parameter admission and representable-coordinate checks.                                                                                                                                                                                                                                              | Exact feature inventory, root-field widths, finite admission or final witness rounding changes.                  |
 | `WideTriangleRelations.TryGetSweptSphereDistance(...)`                       |         30 | Initial finite separation, face events and bounded edge/vertex sweeps compete for the earliest exact sphere distance, preserving tangency and source scale.                                                                                                                                                                                                                                               | Exact feature inventory, root-field widths, finite admission or final witness rounding changes.                  |
 | `WideTriangleRelations.TryGetScaledSphereFeatureRoot(...)`                   |         36 | Finite feature parameters, root ordering and unsquared distance admission share the original exact geometry; only the selected distance is narrowed.                                                                                                                                                                                                                                                      | Exact feature inventory, root-field widths, finite admission or final witness rounding changes.                  |
+| `WideFiniteAxisIntersection.DoesCenteredFiniteConesPenetrate(...)` | 14 | Parallel cones share exact axial sections. Skew cones need center containment, both cap disks and reciprocal generators to cover both boundaries. | A smaller complete boundary witness set preserves finite-cap, shared-apex and side tangencies. |
+| `WideFiniteAxisIntersection.DoesParallelConePairPenetrate(...)` | 12 | Both open axial intervals share one rational chart, and their linear radius sum selects one endpoint before the final squared comparison. | Axis normalization, fixed-width bounds or constant-radius reduction changes. |
+| `WideFiniteAxisIntersection.HasStrictConeGeneratorParameter(...)` | 24 | Constant-sign Bernstein restrictions, the left chart cell and all remaining event-root cells constitute a complete strict-sign test. The vertex-gap negativity gate rejects repeated-root tangencies without materializing roots. | An equally complete sign-cell method reduces work or the degree and coefficient contract changes. |
+| `WideFiniteAxisIntersection.DoesConeEventRightCellPenetrate(...)` | 16 | One exact event root supplies the signs of every varying condition on its open right cell. Vanishing conditions use their first nonzero derivative, which preserves shared roots without sorting or rounding. | A different root-sign representation can classify all common cells with less workspace. |
 
 ## Fixed-Width Workspace Bounds
 
@@ -1074,6 +1078,19 @@ Cone-generator expressions remain below 804 bits before entering the existing
 fewer than 1,280 coordinate bits and 2,563 squared comparison bits, fitting
 their fixed 48-word workspace. No feature candidate, algebraic arc boundary or
 strict overlap decision is rounded to Fixed64.
+
+Cone/cone strict classification uses the maximum radius sum across the shared
+open axial interval for parallel axes. Skew cones reuse both exact cap-disk
+tests and exact apex admission. A remaining lateral generator witness must
+have a strictly negative interior quadratic vertex inside both axial limits.
+Two rational semicircle charts encode that condition in six polynomials of
+degree at most four. The coefficient builder uses integer arithmetic and
+removes common coordinate scale. The vertex gap loses its common positive
+height-squared factor and needs fewer than 950 bits per coefficient. Each
+polynomial therefore fits five 16-word magnitude slots with separate signs.
+The existing bounded root isolator and sign-at-root reducer classify open sign
+cells, with the first nonzero derivative giving the right-hand sign of an
+event that vanishes. Neither angle nor a candidate point is rounded.
 
 Capsule/finite-solid strict classification keeps the dual-rigid core chord
 rational, including odd raw lengths and 65-bit origin differences. Chord

@@ -24,14 +24,8 @@ internal static partial class WideOrientedBox
         Vector3d cylinderCenter, FixedQuaternion cylinderRotation, Fixed64 height, Fixed64 radius,
         Vector3d boxCenter, FixedQuaternion boxRotation, Vector3d halfExtents)
     {
-        GetRelativeLocalPointNumerators(cylinderCenter, boxCenter, boxRotation,
-            out Signed192 x, out Signed192 y, out Signed192 z, out Signed192 d);
-        if (IsStrictCylinderBoxCoordinateInside(x, halfExtents.X, d)
-            && IsStrictCylinderBoxCoordinateInside(y, halfExtents.Y, d)
-            && IsStrictCylinderBoxCoordinateInside(z, halfExtents.Z, d))
-        {
+        if (IsPointStrictlyInsideBox(cylinderCenter, boxCenter, boxRotation, halfExtents))
             return true;
-        }
 
         CylinderPolytopeFrame frame = new(cylinderCenter, cylinderRotation, height, radius,
             boxCenter, boxRotation);
@@ -124,11 +118,6 @@ internal static partial class WideOrientedBox
         }
         return false;
     }
-
-    private static bool IsStrictCylinderBoxCoordinateInside(Signed192 coordinate,
-        Fixed64 extent, Signed192 denominator) =>
-        WideArithmetic.CompareMagnitude(Signed320.ExtendValue(coordinate),
-            WideArithmetic.MultiplySigned192(Signed192.Raw(extent), denominator)) < 0;
 
     private static bool IsCylinderCenterStrictlyInsideHull(Vector3d center,
         Vector3d origin, FixedQuaternion rotation, ReadOnlySpan<Vector3d> vertices,
