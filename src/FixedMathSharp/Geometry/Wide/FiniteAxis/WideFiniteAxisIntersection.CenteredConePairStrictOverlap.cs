@@ -34,27 +34,73 @@ internal static partial class WideFiniteAxisIntersection
                 secondCenter, secondHeight, secondRadius, relative.Yy.Sign);
         }
 
-        // If interiors intersect, either a boundary enters the other interior
-        // or the two convex bodies coincide. The centers cover coincidence and
-        // common containment cases. A cap disk and its apex-to-rim generators
-        // cover each entire boundary, including the apex itself.
         if (DoesCenteredFiniteConePenetrateSphere(firstCenter, firstRotation, firstHeight, firstRadius,
                 secondCenter, Fixed64.Zero)
             || DoesCenteredFiniteConePenetrateSphere(secondCenter, secondRotation, secondHeight, secondRadius,
-                firstCenter, Fixed64.Zero)
-            || DoesFiniteCapDiskEnterSolid(firstCenter, firstRotation, firstHeight, firstRadius, -1,
+                firstCenter, Fixed64.Zero))
+            return true;
+
+        if (HasEqualSlopeConeSeparatingPlane(firstCenter, firstRotation, firstHeight, firstRadius,
+                secondCenter, secondHeight, secondRadius, relative))
+            return false;
+
+        // If the first center is outside the second interior, a segment from
+        // that center to any common interior point crosses the second boundary
+        // inside the first cone. Only the second cone needs a lateral search.
+        // Retain both cap tests since clipping a generator can hit the first cap.
+        return DoesFiniteCapDiskEnterSolid(firstCenter, firstRotation, firstHeight, firstRadius, -1,
                 secondCenter, secondRotation, secondHeight, secondRadius, true)
             || DoesFiniteCapDiskEnterSolid(secondCenter, secondRotation, secondHeight, secondRadius, -1,
-                firstCenter, firstRotation, firstHeight, firstRadius, true))
-        {
-            return true;
-        }
+                firstCenter, firstRotation, firstHeight, firstRadius, true)
+            || DoesConeLateralEnterCone(firstCenter, firstRotation, firstHeight, firstRadius,
+                secondBasis, secondCenter, secondHeight, secondRadius, relative);
+    }
 
-        return DoesConeLateralEnterCone(firstCenter, firstRotation, firstHeight, firstRadius,
-                secondBasis, secondCenter, secondHeight, secondRadius, relative)
-            || DoesConeLateralEnterCone(secondCenter, secondRotation, secondHeight, secondRadius,
-                firstBasis, firstCenter, firstHeight, firstRadius,
-                WideRationalBasis3d.CreateRelative(secondBasis, firstBasis));
+    private static bool HasEqualSlopeConeSeparatingPlane(
+        Vector3d firstCenter, FixedQuaternion firstRotation, Fixed64 firstHeight, Fixed64 firstRadius,
+        Vector3d secondCenter, Fixed64 secondHeight, Fixed64 secondRadius, in WideRationalBasis3d relative)
+    {
+        if (!WideArithmetic.SubtractSigned192(Fixed64.GetExactRawProduct(firstHeight, secondRadius),
+                Fixed64.GetExactRawProduct(secondHeight, firstRadius)).IsZero)
+            return false;
+
+        // For unit apex axes A and B and c = A·B, the normals
+        // R(A-B) ± sqrt(k/(1+c)) (A×B), k = H²(1-c) - R²(1+c),
+        // support both cones at their facing apexes. Their axial projections
+        // have magnitude R(1-c), and radial projections have length H(1-c).
+        // A nonnegative gap between those support planes excludes open overlap.
+        Signed192 sum = WideArithmetic.AddSigned192(relative.Denominator, relative.Yy);
+        Signed192 difference = WideArithmetic.SubtractSigned192(relative.Denominator, relative.Yy);
+        Signed320 radialTerm = WideArithmetic.MultiplySigned192(Fixed64.GetExactRawProduct(firstRadius, firstRadius), sum);
+        Signed320 radicand = WideArithmetic.SubtractSigned320(
+            WideArithmetic.MultiplySigned192(Fixed64.GetExactRawProduct(firstHeight, firstHeight), difference), radialTerm);
+        if (radicand.Sign < 0)
+            return false;
+
+        WideOrientedBox.GetRelativeLocalPointNumerators(secondCenter, firstCenter, firstRotation,
+            out Signed192 x, out Signed192 y, out Signed192 z, out Signed192 centerDenominator);
+        Signed320 heightSum = WideArithmetic.MultiplySigned192(centerDenominator,
+            WideArithmetic.AddSigned192(Signed192.Raw(firstHeight), Signed192.Raw(secondHeight)));
+        Signed320 centerDot = WideArithmetic.SubtractSigned320(WideArithmetic.MultiplySigned192(y, difference),
+            WideArithmetic.AddSigned320(WideArithmetic.MultiplySigned192(x, relative.Yx),
+                WideArithmetic.MultiplySigned192(z, relative.Yz)));
+        // The doubled apex displacement dotted with A-B and A×B shares the
+        // same positive denominator. Height offsets vanish in the cross term.
+        Signed320 dot = WideArithmetic.SubtractSigned320(WideArithmetic.AddSigned320(centerDot, centerDot),
+            Signed320.NarrowValue(WideArithmetic.MultiplySigned320(heightSum, difference)));
+        if (dot.Sign >= 0)
+            return true;
+
+        Signed320 cross = WideArithmetic.SubtractSigned320(WideArithmetic.MultiplySigned192(x, relative.Yz),
+            WideArithmetic.MultiplySigned192(z, relative.Yx));
+        cross = WideArithmetic.AddSigned320(cross, cross);
+        // For negative dot, compare the squared terms using the complete
+        // numerator products. The dots fit 266 bits and each factor 258 bits.
+        Signed832 crossBound = WideArithmetic.MultiplySigned576ToSigned832(
+            WideArithmetic.MultiplySigned320(cross, cross), radicand);
+        Signed832 dotBound = WideArithmetic.MultiplySigned576ToSigned832(
+            WideArithmetic.MultiplySigned320(dot, dot), radialTerm);
+        return WideArithmetic.SubtractSigned832(crossBound, dotBound).Sign >= 0;
     }
 
     private static bool DoesParallelConePairPenetrate(
@@ -306,12 +352,11 @@ internal static partial class WideFiniteAxisIntersection
             return false;
         }
 
-        // Each open sign cell starts at zero or immediately right of an
-        // event root. Querying the right limits at every root covers every
-        // cell without ordering or deduplicating algebraic numbers. A strict
-        // witness immediately beyond one is also valid because every real
-        // chart parameter maps to a physical point on the circle.
-        for (int i = 0; i < events.Length; i++)
+        // Each open sign cell starts at zero or immediately right of an event
+        // root inside the chart. The two charts meet at their endpoints, where
+        // a strict witness also occurs in a neighboring open cell.
+        // Start with the gap roots, which bound the cells that can penetrate.
+        for (int i = events.Length - 1; i >= 0; i--)
         {
             if (constantSigns[i] == VaryingConeEventSign
                 && DoesConeEventRightCellPenetrate(events, i, values, valueSigns, constantSigns, required))
@@ -390,9 +435,13 @@ internal static partial class WideFiniteAxisIntersection
         if (roots.Count == 0)
             return false;
         Span<ulong> cell = stackalloc ulong[GetFiniteValueRootCellWords(definingValues, definingSigns)];
+        ReadOnlySpan<ulong> rightEndpoint = stackalloc ulong[] { 1 };
         for (int ordinal = 0; ordinal < roots.Count; ordinal++)
         {
             FiniteAxisValueRoot root = FiniteAxisValueRoots.GetRoot(roots, ordinal, definingValues, definingSigns, cell);
+            // A constant Bernstein sign is only certified inside this chart.
+            if (CompareFiniteValueRootToDyadic(root, rightEndpoint, 0) == 0)
+                break;
             bool matches = true;
             for (int i = events.Length - 1; i >= 0; i--)
             {

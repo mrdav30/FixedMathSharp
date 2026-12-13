@@ -28,6 +28,43 @@ public sealed class CenteredConePairStrictOverlapTests
     }
 
     [Theory]
+    [InlineData(-1L, true)]
+    [InlineData(0L, false)]
+    [InlineData(1L, false)]
+    public void Cones_ClassifySkewSideBoundaryWithEqualSlopesAndDifferentHeights(long offset, bool expected)
+    {
+        // Doubling the perpendicular cone about the shared contact point
+        // (-45/128, -45/128, 15/32) preserves the exact tangent plane.
+        Fixed64 lateral = (Fixed64)45 / 128;
+        Vector3d second = new(lateral, lateral, (Fixed64)45 / 32 + Fixed64.FromRaw(offset));
+        Fixed64 height = (Fixed64)5 / 4;
+        Fixed64 radius = (Fixed64)3 / 4;
+        Assert.Equal(expected, WideFiniteAxisIntersection.DoesCenteredFiniteConesPenetrate(
+            Vector3d.Zero, FixedQuaternion.Identity, height, radius, second, AlongX, 2 * height, 2 * radius));
+        Assert.Equal(expected, WideFiniteAxisIntersection.DoesCenteredFiniteConesPenetrate(
+            second, AlongX, 2 * height, 2 * radius, Vector3d.Zero, FixedQuaternion.Identity, height, radius));
+    }
+
+    [Theory]
+    [InlineData(0L, false)]
+    [InlineData(1L, true)]
+    public void Cones_ClassifyApexTouchWhenEqualSlopeSeparatingNormalsDoNotExist(long offset, bool expected)
+    {
+        // The tilted cone's apex is its highest point and touches the upright
+        // base at its center. The cone openings are too wide for the facing
+        // lateral planes used by the equal-slope certificate.
+        Fixed64 q = Fixed64.FromRaw(1_358_187_913L);
+        FixedQuaternion rotation = new(Fixed64.Zero, Fixed64.Zero, q, 3 * q);
+        Vector3d second = new((Fixed64)3 / 4, (Fixed64)(-9) / 4 + Fixed64.FromRaw(offset), Fixed64.Zero);
+        Fixed64 height = (Fixed64)5 / 2;
+        Fixed64 radius = (Fixed64)5 / 4;
+        Assert.Equal(expected, WideFiniteAxisIntersection.DoesCenteredFiniteConesPenetrate(
+            Vector3d.Zero, FixedQuaternion.Identity, height, radius, second, rotation, height, radius));
+        Assert.Equal(expected, WideFiniteAxisIntersection.DoesCenteredFiniteConesPenetrate(
+            second, rotation, height, radius, Vector3d.Zero, FixedQuaternion.Identity, height, radius));
+    }
+
+    [Theory]
     [InlineData(false, -1L, true)]
     [InlineData(false, 0L, false)]
     [InlineData(false, 1L, false)]
@@ -162,15 +199,18 @@ public sealed class CenteredConePairStrictOverlapTests
             source, sourceRotation, (Fixed64)5 / 2, (Fixed64)1 / 8));
     }
 
-    [Fact]
-    public void Cones_RejectCoincidentApexesWithDisjointSkewSides()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Cones_RejectCoincidentApexesWithDisjointSkewSides(bool unequalSlopes)
     {
         // Both cones end at (0,1,0). Their perpendicular axes and narrow
         // openings diverge into disjoint volumes from that same apex.
         Vector3d second = new(-Fixed64.One, Fixed64.One, Fixed64.Zero);
         Fixed64 radius = (Fixed64)1 / 8;
         Assert.False(WideFiniteAxisIntersection.DoesCenteredFiniteConesPenetrate(
-            Vector3d.Zero, FixedQuaternion.Identity, Fixed64.Two, radius, second, AlongX, Fixed64.Two, radius));
+            Vector3d.Zero, FixedQuaternion.Identity, Fixed64.Two, radius, second,
+            AlongX, Fixed64.Two, unequalSlopes ? 2 * radius : radius));
     }
 
     [Fact]
@@ -225,5 +265,25 @@ public sealed class CenteredConePairStrictOverlapTests
         Assert.False(WideFiniteAxisIntersection.DoesCenteredFiniteConesPenetrate(
             Vector3d.Zero, FixedQuaternion.Identity, Fixed64.Two, (Fixed64)3 / 2,
             second, AlongX, quarter, quarter));
+    }
+
+    [Theory]
+    [InlineData(-1L, false)]
+    [InlineData(0L, false)]
+    [InlineData(1L, true)]
+    public void Cones_KeepConstantBernsteinSignsInsideTheGeneratorChart(long offset, bool expected)
+    {
+        // The tilted cone's highest point is its base rim at Y=-110, inside
+        // the upright base disk. A root at the chart endpoint used to read
+        // signs outside the chart and falsely accept an extended generator.
+        Fixed64 q = Fixed64.FromRaw(960_383_883L);
+        FixedQuaternion rotation = new(-q, -3 * q, -q, 3 * q);
+        Vector3d second = new((Fixed64)219, (Fixed64)(-198) + Fixed64.FromRaw(offset), (Fixed64)55);
+        Assert.Equal(expected, WideFiniteAxisIntersection.DoesCenteredFiniteConesPenetrate(
+            Vector3d.Zero, FixedQuaternion.Identity, (Fixed64)220, (Fixed64)110,
+            second, rotation, (Fixed64)110, (Fixed64)220));
+        Assert.Equal(expected, WideFiniteAxisIntersection.DoesCenteredFiniteConesPenetrate(
+            second, rotation, (Fixed64)110, (Fixed64)220,
+            Vector3d.Zero, FixedQuaternion.Identity, (Fixed64)220, (Fixed64)110));
     }
 }
