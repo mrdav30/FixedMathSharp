@@ -54,8 +54,8 @@ internal static partial class WideConvex2dRelations
             WideAxis2d b = DoubleSweepOffset(offsets[i + 1 == offsets.Length ? 0 : i + 1]);
             for (int j = 0; j < core.Length; j++)
             {
-                if (IsSweepPointNearSegment(core[j], a, b, radiusSquared, maximumDistanceSign)
-                    || IsSweepPointNearSegment(a, core[j], core[(j + 1) & 3], radiusSquared, maximumDistanceSign))
+                if (IsPointNearSegment(core[j], a, b, radiusSquared, maximumDistanceSign)
+                    || IsPointNearSegment(a, core[j], core[(j + 1) & 3], radiusSquared, maximumDistanceSign))
                     return true;
             }
         }
@@ -117,7 +117,7 @@ internal static partial class WideConvex2dRelations
         return true;
     }
 
-    private static bool IsSweepPointNearSegment(
+    private static bool IsPointNearSegment(
         WideAxis2d point, WideAxis2d start, WideAxis2d end, Signed320 radiusSquared, int maximumDistanceSign)
     {
         WideAxis2d relative = SubtractSweepPoint(point, start);
