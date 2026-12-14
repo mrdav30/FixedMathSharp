@@ -57,8 +57,8 @@ internal static class TriangleCylinderContact
             out _, out _, coreDirection, coreLength, strictOnly: true);
     }
 
-    // Certify a separating side or end plane, or a vertex strictly inside
-    // the slab, before solving the full support fan. WithCore leaves at most
+    // Certify a separating side or end plane, or a vertex or edge strictly
+    // inside the slab, before solving the full support fan. WithCore leaves at most
     // 339 coordinate bits. Both squared projections together fit 832 bits.
     private static bool? ClassifySlabVertices(in TriangleCircularGeometry geometry,
         in WideDirection3d end, Vector2d direction)
@@ -68,7 +68,7 @@ internal static class TriangleCylinderContact
         Signed192 normSquared = AddSigned192(Fixed64.GetExactRawProduct(direction.X, direction.X),
             Fixed64.GetExactRawProduct(direction.Y, direction.Y));
         Signed832 bound = MultiplySigned832(MultiplySigned576ToSigned832(geometry.Radius, geometry.Radius), normSquared);
-        int outsideSide = 0, outsideEnd = 0;
+        int outsideSide = 0, outsideEnd = 0, previousSide = 0;
         for (int i = 0; i < 3; i++)
         {
             WideDirection3d p = geometry.Vertex(i);
@@ -83,12 +83,21 @@ internal static class TriangleCylinderContact
             {
                 Signed832 axial = MultiplySigned576ToSigned832(excess, excess);
                 if (SubtractSigned832(axial, bound).Sign >= 0)
+                {
                     outsideEnd += along.Sign;
+                    continue;
+                }
                 distance = AddSigned832(distance, axial);
             }
-            if (SubtractSigned832(distance, bound).Sign < 0
-                && SubtractSigned576(Absolute(p.Y), geometry.HalfHeight).Sign < 0)
+            if (SubtractSigned576(Absolute(p.Y), geometry.HalfHeight).Sign >= 0)
+                continue;
+
+            // Both endpoints are strictly between the tip planes and caps.
+            // Their entire edge stays there. Opposite sides therefore put
+            // the crossing of the core line strictly inside the stadium.
+            if (SubtractSigned832(distance, bound).Sign < 0 || previousSide * side.Sign < 0)
                 return true;
+            previousSide = side.Sign;
         }
         return Math.Abs(outsideSide) == 3 || Math.Abs(outsideEnd) == 3 ? false : null;
     }

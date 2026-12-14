@@ -10,6 +10,39 @@ public sealed class CapsuleSlabHullStrictOverlapTests
     [InlineData(-1, true)]
     [InlineData(0, false)]
     [InlineData(1, false)]
+    public void EdgeCrossingCoreLineRequiresStrictEndClearance(int gap, bool expected)
+    {
+        // Every vertex misses the disk. The edge crosses the core line
+        // off its midpoint, just inside or outside the tip at Z = -3.
+        var frame = ScaledRigidFrame3d.Rigid(Vector3d.Zero, FixedQuaternion.Identity);
+        Fixed64 z = -(Fixed64)3 - Fixed64.FromRaw(gap);
+        ReadOnlySpan<Vector3d> face = stackalloc Vector3d[]
+        {
+            new(-Fixed64.One, -Fixed64.Half, z), new(Fixed64.Two, Fixed64.Half, z), new(2, 0, -4)
+        };
+        Assert.Equal(expected, WideOrientedBox.DoesConvexHullPenetrateCapsuleSlab(frame, face,
+            stackalloc int[] { 0, 1, 2 }, false, Vector3d.Zero, Fixed64.Zero,
+            (Fixed64)4, Fixed64.One, Fixed64.One));
+    }
+
+    [Theory]
+    [InlineData(0, 4)]
+    [InlineData(1, 2)]
+    public void OppositeSidesAloneDoNotProvePenetration(int y, int z)
+    {
+        // The edge from (-2, 0, 2) to (1, 0, 4) crosses beyond the
+        // rounded tip. The second triangle lies entirely on the upper cap.
+        var frame = ScaledRigidFrame3d.Rigid(Vector3d.Zero, FixedQuaternion.Identity);
+        ReadOnlySpan<Vector3d> face = stackalloc Vector3d[] { new(-2, y, 2), new(1, y, z), new(1, y, 5) };
+        Assert.False(WideOrientedBox.DoesConvexHullPenetrateCapsuleSlab(frame, face,
+            stackalloc int[] { 0, 1, 2 }, false, Vector3d.Zero, Fixed64.Zero,
+            (Fixed64)4, Fixed64.One, Fixed64.One));
+    }
+
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
     public void EndDiskVertexRequiresCombinedAxialAndSideDistance(int gap, bool expected)
     {
         var frame = ScaledRigidFrame3d.Rigid(Vector3d.Zero, FixedQuaternion.Identity);
