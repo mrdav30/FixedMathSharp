@@ -7,6 +7,29 @@ namespace FixedMathSharp.Tests;
 
 public sealed class FixedConvex2dRelationsTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IsStrictlyConvex_RejectsMultipleTurnsFromEveryStartingVertex(bool repeatedTriangle)
+    {
+        Vector2d[] vertices = repeatedTriangle
+            ? [new(0, 0), new(2, 0), new(0, 2), new(0, 0), new(2, 0), new(0, 2)]
+            : [new(0, 3), new(2, -3), new(-3, 1), new(3, 1), new(-2, -3)];
+
+        // Both paths turn the same way at every corner, including the closing edges.
+        for (int winding = 0; winding < 2; winding++)
+        {
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Assert.False(FixedConvex2dRelations.IsStrictlyConvex(vertices));
+                Vector2d first = vertices[0];
+                Array.Copy(vertices, 1, vertices, 0, vertices.Length - 1);
+                vertices[^1] = first;
+            }
+            Array.Reverse(vertices);
+        }
+    }
+
     [Fact]
     public void IsStrictlyConvex_ShouldClassifyFullDomainVerticesWithoutSaturation()
     {

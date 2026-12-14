@@ -22,21 +22,7 @@ active plans. File measured performance and allocation signals in the
 
 **Next issue ID:** `FMS-Issue-047`
 
-### FMS-Issue-046 — Strict convexity admits multiply wound boundaries
-
-**High, open.** On `de203cd` with .NET 10.0.16 Release on Windows x64,
-`FixedConvex2dRelations.IsStrictlyConvex` returns true for both of these
-ordered `Vector2d` inputs. Gravitas `58dd2914` also accepts both through
-`new LSPolygonCollider2D(vertices)`.
-
-- A repeated triangle `[(0,0),(2,0),(0,2),(0,0),(2,0),(0,2)]`.
-- A crossing star `[(0,3),(2,-3),(-3,1),(3,1),(-2,-3)]`.
-
-Every local turn has the same nonzero sign. Algorithms assuming a single
-convex boundary can consequently disagree about containment and area.
-Add regressions for both windings and check for exactly one turn around the
-direction circle in the existing linear scan. Keep the separate contract
-for closed queries on collinear or repeated offsets.
+No active issues.
 
 <a id="resolved-issues"></a>
 
@@ -44,6 +30,7 @@ for closed queries on collinear or repeated offsets.
 
 Dates and linked evidence reflect each investigation at closure.
 
+<a id="fms-issue-046--strict-convexity-admits-multiply-wound-boundaries"></a>
 <a id="fms-issue-045--debug-whole-hull-assertion-conflicts-with-incomplete-topology-rejection-test"></a>
 <a id="fms-issue-041-fixed-point-rounding-and-vector-or-quaternion-edge-behavior"></a>
 <a id="fms-issue-041-decimal-rounding-introduces-raw-bias-and-can-reverse-sign"></a>
@@ -53,6 +40,7 @@ Dates and linked evidence reflect each investigation at closure.
 
 | Issue                                                                                                      | Resolved/closed | Outcome                                                                                                                                                                                                   | Evidence                                                                                             |
 | ---------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| FMS-Issue-046 | 2026-12-14 | Strict convexity now requires a single traversal of the boundary in either direction. | [Resolution](#fms-issue-046-resolution) |
 | FMS-Issue-045                                                                                              | 2026-11-22      | Aligned raw finite-witness rejection in Debug with Release, preserved the validated whole-hull assertion, and removed repeated box-topology allocation.                                                   | [Resolution](#fms-issue-045-resolution)                                                              |
 | FMS-Issue-044                                                                                              | 2026-11-16      | Made the epsilon predicate use the same strict component magnitude test in 2D, 3D, and 4D.                                                                                                                | [Record](done/2026-11-16-vector-epsilon-parity.md)                                                   |
 | FMS-Issue-043                                                                                              | 2026-11-16      | Fixed full-range 4D clamped interpolation and made the unclamped endpoint at one exact.                                                                                                                   | [Record](done/2026-11-16-vector4d-interpolation.md)                                                  |
@@ -103,6 +91,48 @@ Dates and linked evidence reflect each investigation at closure.
 advances the counter from 032 to 033, but no committed numbered entry or
 verified identity survives. Keep this slot reserved; do not infer a fix or
 assign it to an unrelated closed diagnostic.
+
+### FMS-Issue-046 resolution
+
+`FixedConvex2dRelations.IsStrictlyConvex` accepted two invalid boundaries
+on `de203cd` and `72fa5b8`. Gravitas `58dd2914` accepted both as colliders.
+On `4d0e7174`, construction accepted the repeated triangle and
+`Query2D.OverlapPolygon` accepted the star.
+
+- Repeated triangle `[(0,0),(2,0),(0,2),(0,0),(2,0),(0,2)]`.
+- Crossing star `[(0,3),(2,-3),(-3,1),(3,1),(-2,-3)]`.
+
+Every corner turns the same way in both examples. With nonzero, consistent
+turns, each edge direction advances by less than half a revolution. Every
+revolution therefore crosses twice between rising and non-rising edges.
+Count those transitions around the entire cycle and require exactly two.
+The linear scan uses `Vector2d.OrientationSign` for exact full-range turns
+and constant storage. Closed containment and contact queries retain their
+separate support for repeated offsets and collinear edges.
+
+The regression checks both windings and every starting vertex. An independent
+check enumerated all 597,780 ordered sequences of three through six points
+from `{0,1,2}²`, allowing repeats. It required every other vertex to lie
+strictly on the same side of every oriented edge. Exactly 1,240 sequences
+qualified. The previous predicate accepted 22,056 extra sequences. The
+corrected predicate agreed on every input.
+
+On Windows x64, .NET 10.0.16 Release, three single-core launches with
+tiering disabled measured valid `(i, i²)` chains starting at zero. Across
+51 batches of 2,048 checks after 12 warmup batches, the four-vertex median
+fell from 135–142 ns to 32 ns and the 64-vertex median from 1.91–2.03 µs
+to 435–439 ns. A 60 Hz Gravitas square overlap with one kinematic circle
+and a complete step measured 16.7–16.8 µs versus 16.8–18.5 µs previously
+in batches of 16. All warmed paths allocated 0 B and the host replay
+hash matched. These timings apply to valid inputs.
+
+Local Release and ReleaseLean validation passed 7,639 and 7,617 core tests,
+49 Chronicler companion tests per configuration, and 9,073 and 8,965
+Gravitas tests against the sibling source. Both repositories passed the
+full line, branch and executable-method coverage gates. All 63 Gravitas
+replay frames matched the flat-prism baseline in each configuration.
+Both `netstandard2.1` builds and the FixedMathSharp DocFX build passed.
+The Gravitas regressions require the corrected provider in CI.
 
 ### FMS-Issue-045 resolution
 

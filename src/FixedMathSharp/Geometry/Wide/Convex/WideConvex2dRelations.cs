@@ -189,38 +189,6 @@ internal static partial class WideConvex2dRelations
         y = WideArithmetic.SubtractSigned192(pointY, referenceY);
     }
 
-    internal static bool IsStrictlyConvex(
-        ReadOnlySpan<Vector2d> vertexOffsets)
-    {
-        int winding = 0;
-        for (int index = 0; index < vertexOffsets.Length; index++)
-        {
-            Vector2d first = vertexOffsets[index];
-            Vector2d second = vertexOffsets[
-                index + 1 == vertexOffsets.Length ? 0 : index + 1];
-            Vector2d third = vertexOffsets[
-                index + 2 >= vertexOffsets.Length
-                    ? index + 2 - vertexOffsets.Length
-                    : index + 2];
-            Signed192 firstEdgeX = WideArithmetic.Difference(second.X, first.X);
-            Signed192 firstEdgeY = WideArithmetic.Difference(second.Y, first.Y);
-            Signed192 secondEdgeX = WideArithmetic.Difference(third.X, second.X);
-            Signed192 secondEdgeY = WideArithmetic.Difference(third.Y, second.Y);
-            Signed320 cross = WideArithmetic.SubtractSigned320(
-                WideArithmetic.MultiplySigned192(firstEdgeX, secondEdgeY),
-                WideArithmetic.MultiplySigned192(firstEdgeY, secondEdgeX));
-            int sign = cross.Sign;
-            if (sign == 0)
-                return false;
-            if (winding == 0)
-                winding = sign;
-            else if (sign != winding)
-                return false;
-        }
-
-        return true;
-    }
-
     internal static Vector2d GetSupportOffset(
         ReadOnlySpan<Vector2d> vertexOffsets,
         Vector2d direction) =>

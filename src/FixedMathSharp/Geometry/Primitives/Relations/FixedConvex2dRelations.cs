@@ -22,22 +22,41 @@ namespace FixedMathSharp.Geometry;
 public static partial class FixedConvex2dRelations
 {
     /// <summary>
-    /// Returns whether boundary-ordered vertices form a strictly convex
-    /// polygon in either winding direction.
+    /// Returns whether the vertices trace a strictly convex polygon exactly
+    /// once in either winding direction.
     /// </summary>
     /// <param name="convexVertexOffsets">
-    /// At least three polygon offsets in boundary order, in either winding. The span is read during the call.
+    /// At least three offsets in traversal order. The last vertex connects back to the first.
     /// </param>
     /// <returns>
-    /// <see langword="true"/> when the supplied boundary is strictly convex in either winding and
-    /// <see langword="false"/> otherwise.
+    /// <see langword="true"/> for a single strictly convex boundary. Repeated vertices,
+    /// collinear turns, concavities and self-intersections return <see langword="false"/>.
     /// </returns>
     /// <exception cref="ArgumentException"><paramref name="convexVertexOffsets"/> has fewer than three vertices.</exception>
     public static bool IsStrictlyConvex(
         ReadOnlySpan<Vector2d> convexVertexOffsets)
     {
         ValidateVertexOffsets(convexVertexOffsets);
-        return WideConvex2dRelations.IsStrictlyConvex(convexVertexOffsets);
+        Vector2d previous = convexVertexOffsets[^2];
+        Vector2d current = convexVertexOffsets[^1];
+        int winding = 0;
+        int directionChanges = 0;
+        foreach (Vector2d next in convexVertexOffsets)
+        {
+            int turn = Vector2d.OrientationSign(previous, current, next);
+            if (turn == 0 || (winding != 0 && turn != winding))
+                return false;
+            winding = turn;
+
+            // Consistent strict turns advance the edge direction by less than
+            // half a revolution. Each full revolution enters and leaves the
+            // rising half of the circle once, even with horizontal edges.
+            if ((previous.Y < current.Y) != (current.Y < next.Y))
+                directionChanges++;
+            previous = current;
+            current = next;
+        }
+        return directionChanges == 2;
     }
 
     /// <summary>
