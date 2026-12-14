@@ -32,6 +32,6 @@ internal static partial class WideConvexPrismRelations
         // Equality is contact, even when the projection is inside the footprint.
         return remainingSquared.Sign > 0 && WideConvex2dRelations.IsPointWithinSquaredDistanceOfConvex(
             new Vector2d(center.X, center.Z), new Vector2d(prismOrigin.X, prismOrigin.Z), prismRotation,
-            prismLocalOffsets, remainingSquared);
+            prismLocalOffsets, remainingSquared, Fixed64.One);
     }
 }

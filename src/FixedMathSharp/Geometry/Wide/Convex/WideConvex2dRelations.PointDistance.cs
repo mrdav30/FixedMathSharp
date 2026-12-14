@@ -12,9 +12,10 @@ namespace FixedMathSharp.Geometry;
 /// <content>Classifies exact planar point distance to convex footprints.</content>
 internal static partial class WideConvex2dRelations
 {
-    // squaredRawDistance is positive and no larger than a Fixed64 radius squared.
+    // The positive threshold is squaredRawDistance times squaredDistanceScale
+    // in raw coordinate units. The scale may encode a fractional bound.
     internal static bool IsPointWithinSquaredDistanceOfConvex(Vector2d point, Vector2d origin,
-        Fixed64 rotation, ReadOnlySpan<Vector2d> offsets, Signed320 squaredRawDistance)
+        Fixed64 rotation, ReadOnlySpan<Vector2d> offsets, Signed320 squaredRawDistance, Fixed64 squaredDistanceScale)
     {
         if (ContainsPoint(point, origin, rotation, offsets))
             return true;
@@ -26,7 +27,7 @@ internal static partial class WideConvex2dRelations
             WideArithmetic.ShiftLeftSigned192By32(WideArithmetic.Difference(point.X, origin.X)),
             WideArithmetic.ShiftLeftSigned192By32(WideArithmetic.Difference(point.Y, origin.Y)));
         Signed320 limit = Signed320.NarrowValue(
-            WideArithmetic.MultiplySigned320(squaredRawDistance, WideArithmetic.Scale(Fixed64.One)));
+            WideArithmetic.MultiplySigned320(squaredRawDistance, WideArithmetic.Scale(squaredDistanceScale)));
         var frame = new RotationFrame2d(rotation);
         GetRotatedOffset(frame, offsets[^1], out Signed192 startX, out Signed192 startY);
         var start = new WideAxis2d(startX, startY);

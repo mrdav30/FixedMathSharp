@@ -38,10 +38,7 @@ internal static partial class WideFiniteAxisIntersection
         var d = ContactQuadratic.At(workValues, workSigns, 1, ScaledAxisWords);
         var term = ContactQuadratic.At(workValues, workSigns, 2, ScaledAxisWords);
         var threshold = ContactQuadratic.At(workValues, workSigns, 3, ScaledAxisWords);
-        ContactQuadratic.Scale(best.At(6), Signed576.ExtendValue(Signed320.ExtendValue(Signed192.Raw(radius))), n);
-        ContactQuadratic.Multiply(n, n, ReadOnlySpan<ulong>.Empty, threshold);
-        best.At(7).CopyTo(term); term.Add(threshold, -1);
-        if (term.Signs[0] > 0) return false;
+        if (CompareScaledAxisTriangleDistanceToRadius(best, radius, n, threshold, term) > 0) return false;
         Span<Signed832> separation = stackalloc Signed832[3];
         GetScaledAxisPrimitiveSeparation(best, separation);
         int vertex = best.EdgeMask == 5 ? 0 : best.EdgeMask == 3 ? 1 : best.EdgeMask == 6 ? 2 : -1;
@@ -98,9 +95,9 @@ internal static partial class WideFiniteAxisIntersection
         GetClosestScaledAxisTriangleCandidate(triangle, frame, first, last, center, ref best, interval);
     }
 
-    internal static void GetClosestScaledAxisTriangleCandidate(in FixedTriangle triangle, in ScaledRigidFrame3d frame,
+    internal static void GetClosestScaledAxisTriangleCandidate<TFrame>(in FixedTriangle triangle, in TFrame frame,
         in RationalPoint3d first, in RationalPoint3d last, Vector3d center, scoped ref ScaledAxisTriangleCandidate best,
-        in RationalSegmentInterval interval = default)
+        in RationalSegmentInterval interval = default) where TFrame : struct, IForwardHullFrame3d
     {
         Span<ulong> values = stackalloc ulong[ScaledAxisTriangleCandidate.StorageWords];
         Span<int> signs = stackalloc int[ScaledAxisTriangleCandidate.SignCount];
@@ -115,6 +112,34 @@ internal static partial class WideFiniteAxisIntersection
         // onto the closed core is a closest candidate.
         System.Diagnostics.Debug.Assert(best.HasValue);
     }
+
+    internal static bool DoesRationalSegmentPenetrateTriangle<TFrame>(in FixedTriangle triangle, in TFrame frame,
+        in RationalPoint3d first, in RationalPoint3d last, Vector3d center, Fixed64 radius)
+        where TFrame : struct, IForwardHullFrame3d
+    {
+        Span<ulong> bestValues = stackalloc ulong[ScaledAxisTriangleCandidate.StorageWords];
+        Span<int> bestSigns = stackalloc int[ScaledAxisTriangleCandidate.SignCount];
+        var best = new ScaledAxisTriangleCandidate(bestValues, bestSigns);
+        GetClosestScaledAxisTriangleCandidate(triangle, frame, first, last, center, ref best);
+        Span<ulong> workValues = stackalloc ulong[6 * ScaledAxisWords];
+        Span<int> workSigns = stackalloc int[6];
+        var scaledRadius = ScaledAxisField(workValues, workSigns, 0);
+        var threshold = ScaledAxisField(workValues, workSigns, 1);
+        var difference = ScaledAxisField(workValues, workSigns, 2);
+        return CompareScaledAxisTriangleDistanceToRadius(best, radius, scaledRadius, threshold, difference) < 0;
+    }
+
+    private static int CompareScaledAxisTriangleDistanceToRadius(scoped in ScaledAxisTriangleCandidate candidate,
+        Fixed64 radius, scoped ContactQuadratic scaledRadius, scoped ContactQuadratic threshold,
+        scoped ContactQuadratic difference)
+    {
+        ContactQuadratic.Scale(candidate.Denominator, RayExtend(Signed192.Raw(radius)), scaledRadius);
+        ContactQuadratic.Multiply(scaledRadius, scaledRadius, ReadOnlySpan<ulong>.Empty, threshold);
+        candidate.At(7).CopyTo(difference);
+        difference.Add(threshold, -1);
+        return difference.Signs[0];
+    }
+
     private static bool TryGetScaledCoincidentCapsuleContact(scoped in ScaledAxisTriangleCandidate candidate,
         Vector3d center, Vector3d axis, Fixed64 length, Fixed64 radius, Vector3d normal, Vector3d source,
         out FixedContactAnchors contact)
@@ -162,13 +187,14 @@ internal static partial class WideFiniteAxisIntersection
     private static bool TryRoundScaledAxisCoordinate(ContactQuadratic n, ContactQuadratic d, out Fixed64 value, long parityOffset = 0) =>
         Fixed64.TryGetSignedRawRatio(n.Rational, d.Rational, n.Signs[0] < 0, out value, parityOffset);
 
-    private static bool AccumulateScaledAxisFace(in FixedTriangle triangle, in ScaledRigidFrame3d frame,
+    private static bool AccumulateScaledAxisFace<TFrame>(in FixedTriangle triangle, in TFrame frame,
         in RationalPoint3d first, in RationalPoint3d last, Vector3d center,
         scoped ScaledAxisTriangleCandidate candidate, scoped ref ScaledAxisTriangleCandidate best)
+        where TFrame : struct, IForwardHullFrame3d
     {
         if (!WideTriangleRelations.TryGetProjectedSegmentInterval(triangle, frame, first, last,
             out Signed832 ln, out Signed832 ld, out Signed832 un, out Signed832 ud)) return false;
-        WideDirection3d normal = WideTriangleRelations.GetScaledTriangleLocalNormal(triangle, frame).Transform(frame.GeometryBasis);
+        WideDirection3d normal = frame.GetFaceNormal(triangle);
         RationalPoint3d reference = frame.GetPoint(triangle.A);
         Signed832 a = WideTriangleRelations.DotScaledDirections(normal,
             WideTriangleRelations.GetScaledPointDifference(first, reference, frame.RotationDenominator));
