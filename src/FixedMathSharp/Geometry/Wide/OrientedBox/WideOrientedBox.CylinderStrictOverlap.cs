@@ -170,7 +170,7 @@ internal static partial class WideOrientedBox
         return interiorSign != 0;
     }
 
-    private static bool DoesCylinderTrianglePenetrate(in CylinderPolytopeFrame frame,
+    internal static bool DoesCylinderTrianglePenetrate(in CylinderPolytopeFrame frame,
         in WideAxis3 a, in WideAxis3 b, in WideAxis3 c)
     {
         Signed320 lower = WideArithmetic.SubtractSigned320(default, frame.Cap);

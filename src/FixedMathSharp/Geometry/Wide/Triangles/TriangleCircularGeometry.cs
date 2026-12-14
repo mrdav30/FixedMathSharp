@@ -43,12 +43,20 @@ internal readonly struct TriangleCircularGeometry
     internal TriangleCircularGeometry(FixedTriangle triangle, Vector3d origin, FixedQuaternion rotation,
         Vector3d cylinderCenter, FixedQuaternion cylinderRotation, Signed192 height, Fixed64 radius)
     {
+        var frame = new CylinderPolytopeFrame(cylinderCenter, cylinderRotation,
+            height, radius, origin, rotation);
+        triangle.GetExactNormal(out Signed192 nx, out Signed192 ny, out Signed192 nz, out _);
+        var normal = new WideDirection3d(WideRigidProjection.TransformLocalAxis(frame.Basis, nx, ny, nz));
+        this = new TriangleCircularGeometry(cylinderRotation, frame,
+            frame.Transform(triangle.A), frame.Transform(triangle.B), frame.Transform(triangle.C), normal);
+    }
+
+    internal TriangleCircularGeometry(FixedQuaternion cylinderRotation, in CylinderPolytopeFrame frame,
+        in WideAxis3 a, in WideAxis3 b, in WideAxis3 c, in WideDirection3d faceNormal)
+    {
         materialOffset = default;
         IsAffine = false;
         WorldBasis = new WideRationalBasis3d(cylinderRotation);
-        var frame = new CylinderPolytopeFrame(cylinderCenter, cylinderRotation,
-            height, radius, origin, rotation);
-        WideAxis3 a = frame.Transform(triangle.A), b = frame.Transform(triangle.B), c = frame.Transform(triangle.C);
         Span<Signed320> coordinates = stackalloc Signed320[12]
         {
             Signed320.ExtendValue(WideArithmetic.AddSigned192(frame.Denominator, frame.Denominator)),
@@ -69,8 +77,7 @@ internal readonly struct TriangleCircularGeometry
         firstEdge = Subtract(B, A); secondEdge = Subtract(C, B);
         EdgeScale = Signed192.Signed(1);
         HalfHeight = Signed576.ExtendValue(coordinates[10]); Radius = Signed576.ExtendValue(coordinates[11]);
-        triangle.GetExactNormal(out Signed192 nx, out Signed192 ny, out Signed192 nz, out _);
-        FaceNormal = new WideDirection3d(WideRigidProjection.TransformLocalAxis(frame.Basis, nx, ny, nz));
+        FaceNormal = faceNormal;
         // Each quaternion denominator is <2^65. Relative transformed full-domain
         // points, including doubled coordinates and translated origin differences,
         // are <2^197. Edge/cap differences are <2^198. Squared residual values

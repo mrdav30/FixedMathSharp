@@ -49,109 +49,11 @@ internal static partial class WideOrientedBox
         out FixedContactAnchors contact)
     {
         WideRationalBasis3d basis = new(orientation);
-        var best = default(WidePointSpanPenetration);
-        WideAxis3 up = new(default, Signed320.One, default);
-        if (!TryKeepConvexPrismAxis(
-                up,
-                center,
-                halfExtents,
-                basis,
-                prismOrigin,
-                prismRotation,
-                prismLocalOffsets,
-                prismHalfThickness,
-                ref best))
+        if (!TryGetConvexPrismPenetration(center, basis, halfExtents, prismOrigin, prismRotation,
+                prismLocalOffsets, prismHalfThickness, out WidePointSpanPenetration best))
         {
             contact = default;
             return false;
-        }
-
-        Span<RationalAxis3> boxAxes = stackalloc RationalAxis3[3]
-        {
-            new(basis.Xx, basis.Xy, basis.Xz),
-            new(basis.Yx, basis.Yy, basis.Yz),
-            new(basis.Zx, basis.Zy, basis.Zz),
-        };
-        for (int axisIndex = 0; axisIndex < boxAxes.Length; axisIndex++)
-        {
-            WideAxis3 boxAxis = boxAxes[axisIndex].ToWide();
-            if (!TryKeepConvexPrismAxis(
-                    boxAxis,
-                    center,
-                    halfExtents,
-                    basis,
-                    prismOrigin,
-                    prismRotation,
-                    prismLocalOffsets,
-                    prismHalfThickness,
-                    ref best)
-                || !TryKeepConvexPrismAxis(
-                    CrossWithUp(boxAxis),
-                    center,
-                    halfExtents,
-                    basis,
-                    prismOrigin,
-                    prismRotation,
-                    prismLocalOffsets,
-                    prismHalfThickness,
-                    ref best))
-            {
-                contact = default;
-                return false;
-            }
-        }
-
-        for (int edgeIndex = 0; edgeIndex < prismLocalOffsets.Length; edgeIndex++)
-        {
-            Vector2d start = prismLocalOffsets[edgeIndex];
-            Vector2d end = prismLocalOffsets[
-                edgeIndex + 1 == prismLocalOffsets.Length ? 0 : edgeIndex + 1];
-            GetRotatedPlanarEdge(
-                prismRotation,
-                start,
-                end,
-                out Signed192 edgeX,
-                out Signed192 edgeZ);
-            WideAxis3 faceAxis = new(
-                Signed320.ExtendValue(edgeZ),
-                default,
-                Signed320.ExtendValue(
-                    WideArithmetic.SubtractSigned192(default, edgeX)));
-            if (!TryKeepConvexPrismAxis(
-                    faceAxis,
-                    center,
-                    halfExtents,
-                    basis,
-                    prismOrigin,
-                    prismRotation,
-                    prismLocalOffsets,
-                    prismHalfThickness,
-                    ref best))
-            {
-                contact = default;
-                return false;
-            }
-
-            for (int boxAxisIndex = 0; boxAxisIndex < boxAxes.Length; boxAxisIndex++)
-            {
-                if (!TryKeepConvexPrismAxis(
-                        CrossWithPlanarEdge(
-                            boxAxes[boxAxisIndex],
-                            edgeX,
-                            edgeZ),
-                        center,
-                        halfExtents,
-                        basis,
-                        prismOrigin,
-                        prismRotation,
-                        prismLocalOffsets,
-                        prismHalfThickness,
-                        ref best))
-                {
-                    contact = default;
-                    return false;
-                }
-            }
         }
 
         WideAxis3 orientedAxis = best.Negate ? -best.Axis : best.Axis;
@@ -184,6 +86,109 @@ internal static partial class WideOrientedBox
             normal,
             depth,
             depthIsClamped);
+        return true;
+    }
+
+    // Keep the exact signed exits separate from rounded contact materialization.
+    // A false return discards any partial minimum found before a separating axis.
+    internal static bool TryGetConvexPrismPenetration(
+        Vector3d center, in WideRationalBasis3d basis, Vector3d halfExtents,
+        Vector3d prismOrigin, Fixed64 prismRotation, ReadOnlySpan<Vector2d> prismLocalOffsets,
+        Fixed64 prismHalfThickness, out WidePointSpanPenetration best)
+    {
+        best = default;
+        WideAxis3 up = new(default, Signed320.One, default);
+        if (!TryKeepConvexPrismAxis(
+                up,
+                center,
+                halfExtents,
+                basis,
+                prismOrigin,
+                prismRotation,
+                prismLocalOffsets,
+                prismHalfThickness,
+                ref best))
+            return false;
+
+        Span<RationalAxis3> boxAxes = stackalloc RationalAxis3[3]
+        {
+            new(basis.Xx, basis.Xy, basis.Xz),
+            new(basis.Yx, basis.Yy, basis.Yz),
+            new(basis.Zx, basis.Zy, basis.Zz),
+        };
+        for (int axisIndex = 0; axisIndex < boxAxes.Length; axisIndex++)
+        {
+            WideAxis3 boxAxis = boxAxes[axisIndex].ToWide();
+            if (!TryKeepConvexPrismAxis(
+                    boxAxis,
+                    center,
+                    halfExtents,
+                    basis,
+                    prismOrigin,
+                    prismRotation,
+                    prismLocalOffsets,
+                    prismHalfThickness,
+                    ref best)
+                || !TryKeepConvexPrismAxis(
+                    CrossWithUp(boxAxis),
+                    center,
+                    halfExtents,
+                    basis,
+                    prismOrigin,
+                    prismRotation,
+                    prismLocalOffsets,
+                    prismHalfThickness,
+                    ref best))
+                return false;
+        }
+
+        for (int edgeIndex = 0; edgeIndex < prismLocalOffsets.Length; edgeIndex++)
+        {
+            Vector2d start = prismLocalOffsets[edgeIndex];
+            Vector2d end = prismLocalOffsets[
+                edgeIndex + 1 == prismLocalOffsets.Length ? 0 : edgeIndex + 1];
+            GetRotatedPlanarEdge(
+                prismRotation,
+                start,
+                end,
+                out Signed192 edgeX,
+                out Signed192 edgeZ);
+            WideAxis3 faceAxis = new(
+                Signed320.ExtendValue(edgeZ),
+                default,
+                Signed320.ExtendValue(
+                    WideArithmetic.SubtractSigned192(default, edgeX)));
+            if (!TryKeepConvexPrismAxis(
+                    faceAxis,
+                    center,
+                    halfExtents,
+                    basis,
+                    prismOrigin,
+                    prismRotation,
+                    prismLocalOffsets,
+                    prismHalfThickness,
+                    ref best))
+                return false;
+
+            for (int boxAxisIndex = 0; boxAxisIndex < boxAxes.Length; boxAxisIndex++)
+            {
+                if (!TryKeepConvexPrismAxis(
+                        CrossWithPlanarEdge(
+                            boxAxes[boxAxisIndex],
+                            edgeX,
+                            edgeZ),
+                        center,
+                        halfExtents,
+                        basis,
+                        prismOrigin,
+                        prismRotation,
+                        prismLocalOffsets,
+                        prismHalfThickness,
+                        ref best))
+                    return false;
+            }
+        }
+
         return true;
     }
 
@@ -257,7 +262,10 @@ internal static partial class WideOrientedBox
             maximum,
             boxRadius);
         if (pushBoxNegative.Sign < 0 || pushBoxPositive.Sign < 0)
+        {
+            best = default;
             return false;
+        }
 
         int pushComparison = CompareSigned(
             pushBoxNegative,

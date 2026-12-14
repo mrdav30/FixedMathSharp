@@ -20,9 +20,23 @@ active plans. File measured performance and allocation signals in the
 
 ## Active queue
 
-**Next issue ID:** `FMS-Issue-046`
+**Next issue ID:** `FMS-Issue-047`
 
-No active issues.
+### FMS-Issue-046 — Strict convexity admits multiply wound boundaries
+
+**High, open.** On `de203cd` with .NET 10.0.16 Release on Windows x64,
+`FixedConvex2dRelations.IsStrictlyConvex` returns true for both of these
+ordered `Vector2d` inputs. Gravitas `58dd2914` also accepts both through
+`new LSPolygonCollider2D(vertices)`.
+
+- A repeated triangle `[(0,0),(2,0),(0,2),(0,0),(2,0),(0,2)]`.
+- A crossing star `[(0,3),(2,-3),(-3,1),(3,1),(-2,-3)]`.
+
+Every local turn has the same nonzero sign. Algorithms assuming a single
+convex boundary can consequently disagree about containment and area.
+Add regressions for both windings and check for exactly one turn around the
+direction circle in the existing linear scan. Keep the separate contract
+for closed queries on collinear or repeated offsets.
 
 <a id="resolved-issues"></a>
 

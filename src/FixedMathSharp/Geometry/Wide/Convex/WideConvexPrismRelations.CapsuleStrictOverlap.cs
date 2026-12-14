@@ -36,72 +36,27 @@ internal static partial class WideConvexPrismRelations
         RationalPoint3d last = RationalPoint3d.FromAnchor(WideGeometry.GetCenteredCapsuleSupportAnchor(
             center, rotation, localAxis, axisLength, Fixed64.Zero, Vector3d.Zero, 1));
 
-        // An exterior core that crosses the prism hits a boundary from its
-        // exterior half-space. At an exterior closest point the displacement
-        // is in the incident outward normal cone, so at least one incident
-        // plane also sees the core. Each plane is affine along the segment,
-        // so we only need faces with an endpoint on or outside their plane.
-        if (DoesCapsuleCorePenetratePrismCap(frame, first, last, center, radius, offsets, -halfThickness, Vector3d.Down)
-            || DoesCapsuleCorePenetratePrismCap(frame, first, last, center, radius, offsets, halfThickness, Vector3d.Up))
-            return true;
-
-        int winding = WideConvex2dRelations.GetPlanarSweepWinding(offsets);
-        Vector3d previousBottom = offsets[^1].ToVector3d(-halfThickness);
-        Vector3d previousTop = offsets[^1].ToVector3d(halfThickness);
-        foreach (Vector2d offset in offsets)
-        {
-            Vector3d bottom = offset.ToVector3d(-halfThickness);
-            Vector3d top = offset.ToVector3d(halfThickness);
-            if (IsPrismWallVisibleToCapsuleCore(frame, first, last, previousBottom, bottom, winding))
-            {
-                var lower = new FixedTriangle(previousBottom, bottom, top);
-                var upper = new FixedTriangle(previousBottom, top, previousTop);
-                if (WideFiniteAxisIntersection.DoesRationalSegmentPenetrateTriangle(
-                        lower, frame, first, last, center, radius)
-                    || WideFiniteAxisIntersection.DoesRationalSegmentPenetrateTriangle(
-                        upper, frame, first, last, center, radius))
-                    return true;
-            }
-            previousBottom = bottom;
-            previousTop = top;
-        }
-        return false;
+        var capsule = new CapsulePrismProbe(center, radius, first, last);
+        return PenetratesVisiblePrismBoundary(frame, center, origin, offsets, halfThickness, ref capsule);
     }
 
-    private static bool DoesCapsuleCorePenetratePrismCap(in NativePrismYawFrame3d frame,
-        in RationalPoint3d first, in RationalPoint3d last, Vector3d center, Fixed64 radius,
-        ReadOnlySpan<Vector2d> offsets, Fixed64 capHeight, Vector3d outward)
+    private readonly struct CapsulePrismProbe : IPrismBoundaryProbe
     {
-        Vector3d cap = offsets[0].ToVector3d(capHeight);
-        RationalPoint3d pointOnCap = frame.GetPoint(cap);
-        if (RationalPoint3d.CompareProjection(first, pointOnCap, outward) < 0
-            && RationalPoint3d.CompareProjection(last, pointOnCap, outward) < 0)
-            return false;
+        private readonly Vector3d _center;
+        private readonly Fixed64 _radius;
+        private readonly RationalPoint3d _first, _last;
 
-        for (int i = 1; i < offsets.Length - 1; i++)
+        internal CapsulePrismProbe(Vector3d center, Fixed64 radius, in RationalPoint3d first, in RationalPoint3d last)
         {
-            var triangle = new FixedTriangle(cap, offsets[i].ToVector3d(capHeight),
-                offsets[i + 1].ToVector3d(capHeight));
-            if (WideFiniteAxisIntersection.DoesRationalSegmentPenetrateTriangle(
-                    triangle, frame, first, last, center, radius))
-                return true;
+            _center = center;
+            _radius = radius;
+            _first = first;
+            _last = last;
         }
-        return false;
-    }
 
-    private static bool IsPrismWallVisibleToCapsuleCore(in NativePrismYawFrame3d frame,
-        in RationalPoint3d first, in RationalPoint3d last, Vector3d start, Vector3d end, int winding)
-    {
-        WideDirection3d edge = frame.GetEdgeDirection(start, end);
-        // The left normal in X/Z points inward for counterclockwise winding.
-        // Native yaw preserves winding, including its nonunit scalar metric.
-        var inward = new WideDirection3d(WideArithmetic.Negate(edge.Z), default, edge.X);
-        RationalPoint3d pointOnWall = frame.GetPoint(start);
-        WideDirection3d firstDelta = WideTriangleRelations.GetScaledPointDifference(first, pointOnWall, frame.RotationDenominator);
-        if (WideTriangleRelations.DotScaledDirections(inward, firstDelta).Sign * winding <= 0)
-            return true;
-        WideDirection3d lastDelta = WideTriangleRelations.GetScaledPointDifference(last, pointOnWall, frame.RotationDenominator);
-        return WideTriangleRelations.DotScaledDirections(inward, lastDelta).Sign * winding <= 0;
+        public bool Penetrates(in NativePrismYawFrame3d frame, in FixedTriangle triangle) =>
+            WideFiniteAxisIntersection.DoesRationalSegmentPenetrateTriangle(
+                triangle, frame, _first, _last, _center, _radius);
     }
 
     private static bool DoesUprightCapsulePenetrateConvexPrism(Vector3d center,

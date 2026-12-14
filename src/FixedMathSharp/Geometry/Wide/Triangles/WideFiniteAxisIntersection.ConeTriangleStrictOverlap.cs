@@ -25,11 +25,16 @@ internal static partial class WideFiniteAxisIntersection
             return false;
 
         Signed192 rawHeight = Signed192.Raw(height);
-        Signed192 rawRadius = Signed192.Raw(radius);
         var geometry = frame.IsRigid
             ? new TriangleCircularGeometry(triangle, frame.RigidOrigin, frame.Rotation,
                 center, rotation, rawHeight, radius)
             : new TriangleCircularGeometry(triangle, frame, center, rotation, rawHeight, radius);
+        return DoesConeTrianglePenetrate(geometry, rawHeight, Signed192.Raw(radius));
+    }
+
+    internal static bool DoesConeTrianglePenetrate(in TriangleCircularGeometry geometry,
+        Signed192 rawHeight, Signed192 rawRadius)
+    {
         if (geometry.FaceNormal.IsZero || !TriangleCrossesOpenConeSlab(geometry))
             return false;
 

@@ -106,13 +106,7 @@ internal readonly struct CylinderPolytopeFrame
                 Signed320 chartZ = Signed320.NarrowValue(WideArithmetic.MultiplySigned320(CoordinateDenominator, Signed320.ExtendValue(Signed192.Raw(point.Z))));
                 return new WideAxis3(WideArithmetic.AddSigned320(chartX, chartX), WideArithmetic.AddSigned320(chartY, chartY), WideArithmetic.AddSigned320(chartZ, chartZ));
             }
-            _sourceFrame.GetPoint(point).GetLocalPointNumerators(_cylinderCenter, _cylinderRotation,
-                out Signed576 px, out Signed576 py, out Signed576 pz, out _);
-            // Near-field raw coordinates <2^46 and the common denominator
-            // <2^259 leave doubled numerators below 306 magnitude bits.
-            return new WideAxis3(Signed320.NarrowValue(WideArithmetic.AddSigned576(px, px)),
-                Signed320.NarrowValue(WideArithmetic.AddSigned576(py, py)),
-                Signed320.NarrowValue(WideArithmetic.AddSigned576(pz, pz)));
+            return Transform(_sourceFrame.GetPoint(point), _cylinderCenter, _cylinderRotation);
         }
         WideAxis3 local = WideRigidProjection.TransformLocalAxis(Basis,
             Signed192.Raw(point.X), Signed192.Raw(point.Y), Signed192.Raw(point.Z));
@@ -121,5 +115,16 @@ internal readonly struct CylinderPolytopeFrame
         Signed320 z = WideArithmetic.AddSigned320(local.Z, Translation.Z);
         return new WideAxis3(WideArithmetic.AddSigned320(x, x),
             WideArithmetic.AddSigned320(y, y), WideArithmetic.AddSigned320(z, z));
+    }
+
+    // Double before materialization to retain half-raw cap coordinates.
+    // Affine near-field magnitudes <2^46 and denominators <2^259 keep the
+    // result below 306 bits. Native-yaw prisms use at most 197 bits.
+    internal static WideAxis3 Transform(in RationalPoint3d point, Vector3d center, FixedQuaternion rotation)
+    {
+        point.GetLocalPointNumerators(center, rotation, out Signed576 x, out Signed576 y, out Signed576 z, out _);
+        return new WideAxis3(Signed320.NarrowValue(WideArithmetic.AddSigned576(x, x)),
+            Signed320.NarrowValue(WideArithmetic.AddSigned576(y, y)),
+            Signed320.NarrowValue(WideArithmetic.AddSigned576(z, z)));
     }
 }
