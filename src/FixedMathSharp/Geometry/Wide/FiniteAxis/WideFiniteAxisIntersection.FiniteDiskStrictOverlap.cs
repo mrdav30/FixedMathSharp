@@ -19,7 +19,15 @@ internal static partial class WideFiniteAxisIntersection
         Vector3d capOwnerCenter, FixedQuaternion capRotation, Fixed64 capOwnerHeight,
         Fixed64 capRadius, int capSign,
         Vector3d solidCenter, FixedQuaternion solidRotation, Fixed64 solidHeight,
-        Fixed64 solidRadius, bool cone)
+        Fixed64 solidRadius, bool cone) =>
+        DoesFiniteCapDiskEnterSolid(capOwnerCenter, capRotation, capOwnerHeight, capRadius, capSign,
+            solidCenter, solidRotation, solidHeight, solidRadius, cone, default);
+
+    private static bool DoesFiniteCapDiskEnterSolid(
+        Vector3d capOwnerCenter, FixedQuaternion capRotation, Fixed64 capOwnerHeight,
+        Fixed64 capRadius, int capSign,
+        Vector3d solidCenter, FixedQuaternion solidRotation, Fixed64 solidHeight,
+        Fixed64 solidRadius, bool cone, in HorizontalOffset offset)
     {
         WideRationalBasis3d capBasis = new(capRotation);
         WideRationalBasis3d solidBasis = new(solidRotation);
@@ -31,6 +39,14 @@ internal static partial class WideFiniteAxisIntersection
         Signed192 signedHeight = Signed192.Raw(capOwnerHeight);
         if (capSign < 0)
             signedHeight = WideArithmetic.Negate(signedHeight);
+        Signed192 diameter = WideArithmetic.Double(Signed192.Raw(capRadius));
+        if (!offset.IsZero)
+        {
+            offset.Translate(solidBasis, ref centerX, ref centerY, ref centerZ);
+            denominator = HorizontalOffset.Scale(denominator);
+            signedHeight = HorizontalOffset.Scale(signedHeight);
+            diameter = HorizontalOffset.Scale(diameter);
+        }
         Span<Signed320> center = stackalloc Signed320[3]
         {
             CapCoordinate(centerX, doubledCapDenominator, relative.Yx, signedHeight),
@@ -40,7 +56,6 @@ internal static partial class WideFiniteAxisIntersection
         if (DoesStrictDiskPointEnterSolid(center, denominator, solidHeight, solidRadius, cone))
             return true;
 
-        Signed192 diameter = WideArithmetic.Double(Signed192.Raw(capRadius));
         Span<Signed320> cosine = stackalloc Signed320[3]
         {
             WideArithmetic.MultiplySigned192(relative.Xx, diameter),

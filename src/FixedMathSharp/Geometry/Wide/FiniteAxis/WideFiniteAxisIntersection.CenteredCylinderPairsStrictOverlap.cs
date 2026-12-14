@@ -21,36 +21,47 @@ internal static partial class WideFiniteAxisIntersection
     /// </summary>
     internal static bool DoesCenteredFiniteCylindersPenetrate(
         Vector3d firstCenter, FixedQuaternion firstRotation, Fixed64 firstHeight, Fixed64 firstRadius,
-        Vector3d secondCenter, FixedQuaternion secondRotation, Fixed64 secondHeight, Fixed64 secondRadius)
+        Vector3d secondCenter, FixedQuaternion secondRotation, Fixed64 secondHeight, Fixed64 secondRadius) =>
+        DoCylindersPenetrate(firstCenter, firstRotation, firstHeight, firstRadius,
+            secondCenter, secondRotation, secondHeight, secondRadius, default);
+
+    private static bool DoCylindersPenetrate(
+        Vector3d firstCenter, FixedQuaternion firstRotation, Fixed64 firstHeight, Fixed64 firstRadius,
+        Vector3d secondCenter, FixedQuaternion secondRotation, Fixed64 secondHeight, Fixed64 secondRadius, in HorizontalOffset offset)
     {
         // A minimum radial distance either lies on a cap of either solid or
         // on two smooth lateral surfaces. Their common normal is perpendicular
         // to both axes; in that case the infinite-core feet must lie inside
         // both finite axial intervals. The parallel case is an interval family.
         if (DoStrictCylinderLateralInteriorsMeet(firstCenter, firstRotation, firstHeight, firstRadius,
-                secondCenter, secondRotation, secondHeight, secondRadius))
+                secondCenter, secondRotation, secondHeight, secondRadius, offset.Reversed))
         {
             return true;
         }
         return DoesFiniteCapDiskEnterSolid(firstCenter, firstRotation, firstHeight, firstRadius, -1,
-                secondCenter, secondRotation, secondHeight, secondRadius, false)
+                secondCenter, secondRotation, secondHeight, secondRadius, false, offset)
             || DoesFiniteCapDiskEnterSolid(firstCenter, firstRotation, firstHeight, firstRadius, 1,
-                secondCenter, secondRotation, secondHeight, secondRadius, false)
+                secondCenter, secondRotation, secondHeight, secondRadius, false, offset)
             || DoesFiniteCapDiskEnterSolid(secondCenter, secondRotation, secondHeight, secondRadius, -1,
-                firstCenter, firstRotation, firstHeight, firstRadius, false)
+                firstCenter, firstRotation, firstHeight, firstRadius, false, offset.Reversed)
             || DoesFiniteCapDiskEnterSolid(secondCenter, secondRotation, secondHeight, secondRadius, 1,
-                firstCenter, firstRotation, firstHeight, firstRadius, false);
+                firstCenter, firstRotation, firstHeight, firstRadius, false, offset.Reversed);
     }
 
     private static bool DoStrictCylinderLateralInteriorsMeet(
         Vector3d firstCenter, FixedQuaternion firstRotation, Fixed64 firstHeight, Fixed64 firstRadius,
-        Vector3d secondCenter, FixedQuaternion secondRotation, Fixed64 secondHeight, Fixed64 secondRadius)
+        Vector3d secondCenter, FixedQuaternion secondRotation, Fixed64 secondHeight, Fixed64 secondRadius, in HorizontalOffset offset)
     {
         WideRationalBasis3d firstBasis = new(firstRotation);
         WideRationalBasis3d secondBasis = new(secondRotation);
         WideRationalBasis3d relative = WideRationalBasis3d.CreateRelative(firstBasis, secondBasis);
         WideOrientedBox.GetRelativeLocalPointNumerators(secondCenter, firstCenter, firstRotation,
             out Signed192 dx, out Signed192 dy, out Signed192 dz, out Signed192 pointDenominator);
+        if (!offset.IsZero)
+        {
+            offset.Translate(firstBasis, ref dx, ref dy, ref dz);
+            pointDenominator = HorizontalOffset.Scale(pointDenominator);
+        }
         Signed192 bx = relative.Yx;
         Signed192 by = relative.Yy;
         Signed192 bz = relative.Yz;
@@ -109,38 +120,52 @@ internal static partial class WideFiniteAxisIntersection
     /// </summary>
     internal static bool DoesCenteredFiniteCylinderPenetrateCone(
         Vector3d cylinderCenter, FixedQuaternion cylinderRotation, Fixed64 cylinderHeight, Fixed64 cylinderRadius,
-        Vector3d coneCenter, FixedQuaternion coneRotation, Fixed64 coneHeight, Fixed64 coneRadius)
+        Vector3d coneCenter, FixedQuaternion coneRotation, Fixed64 coneHeight, Fixed64 coneRadius) =>
+        DoesCylinderPenetrateCone(cylinderCenter, cylinderRotation, cylinderHeight, cylinderRadius,
+            coneCenter, coneRotation, coneHeight, coneRadius, default);
+
+    private static bool DoesCylinderPenetrateCone(
+        Vector3d cylinderCenter, FixedQuaternion cylinderRotation, Fixed64 cylinderHeight, Fixed64 cylinderRadius,
+        Vector3d coneCenter, FixedQuaternion coneRotation, Fixed64 coneHeight, Fixed64 coneRadius, in HorizontalOffset offset)
     {
         // Core entry covers zero radial minima. An apex inside the cylinder
         // covers the cone's nonsmooth vertex; the three disks cover cap-active
         // minima. Every remaining minimum lies on a smooth cone generator with
         // normal perpendicular to the cylinder axis, enumerated exactly below.
-        if (DoesCenteredFiniteConePenetrateCapsule(coneCenter, coneRotation, coneHeight, coneRadius,
+        bool coreEnters = offset.IsZero
+            ? DoesCenteredFiniteConePenetrateCapsule(coneCenter, coneRotation, coneHeight, coneRadius,
                 cylinderCenter, cylinderRotation, Vector3d.Up, cylinderHeight, Fixed64.Zero)
+            : offset.DoesCoreEnterCone(cylinderCenter, cylinderHeight, coneCenter, coneRotation, coneHeight, coneRadius);
+        if (coreEnters
             || DoesFiniteCapDiskEnterSolid(coneCenter, coneRotation, coneHeight, Fixed64.Zero, 1,
-                cylinderCenter, cylinderRotation, cylinderHeight, cylinderRadius, false)
+                cylinderCenter, cylinderRotation, cylinderHeight, cylinderRadius, false, offset.Reversed)
             || DoStrictCylinderConeLateralInteriorsMeet(cylinderCenter, cylinderRotation,
-                cylinderHeight, cylinderRadius, coneCenter, coneRotation, coneHeight, coneRadius))
+                cylinderHeight, cylinderRadius, coneCenter, coneRotation, coneHeight, coneRadius, offset))
         {
             return true;
         }
         return DoesFiniteCapDiskEnterSolid(cylinderCenter, cylinderRotation, cylinderHeight, cylinderRadius, -1,
-                coneCenter, coneRotation, coneHeight, coneRadius, true)
+                coneCenter, coneRotation, coneHeight, coneRadius, true, offset)
             || DoesFiniteCapDiskEnterSolid(cylinderCenter, cylinderRotation, cylinderHeight, cylinderRadius, 1,
-                coneCenter, coneRotation, coneHeight, coneRadius, true)
+                coneCenter, coneRotation, coneHeight, coneRadius, true, offset)
             || DoesFiniteCapDiskEnterSolid(coneCenter, coneRotation, coneHeight, coneRadius, -1,
-                cylinderCenter, cylinderRotation, cylinderHeight, cylinderRadius, false);
+                cylinderCenter, cylinderRotation, cylinderHeight, cylinderRadius, false, offset.Reversed);
     }
 
     private static bool DoStrictCylinderConeLateralInteriorsMeet(
         Vector3d cylinderCenter, FixedQuaternion cylinderRotation, Fixed64 cylinderHeight, Fixed64 cylinderRadius,
-        Vector3d coneCenter, FixedQuaternion coneRotation, Fixed64 coneHeight, Fixed64 coneRadius)
+        Vector3d coneCenter, FixedQuaternion coneRotation, Fixed64 coneHeight, Fixed64 coneRadius, in HorizontalOffset offset)
     {
         WideRationalBasis3d coneBasis = new(coneRotation);
         WideRationalBasis3d cylinderBasis = new(cylinderRotation);
         WideRationalBasis3d relative = WideRationalBasis3d.CreateRelative(coneBasis, cylinderBasis);
         WideOrientedBox.GetRelativeLocalPointNumerators(cylinderCenter, coneCenter, coneRotation,
             out Signed192 cx, out Signed192 cy, out Signed192 cz, out Signed192 centerDenominator);
+        if (!offset.IsZero)
+        {
+            offset.Translate(coneBasis, ref cx, ref cy, ref cz);
+            centerDenominator = HorizontalOffset.Scale(centerDenominator);
+        }
         Signed192 ax = relative.Yx, ay = relative.Yy, az = relative.Yz;
         Signed192 axisDenominator = relative.Denominator;
         // d points from the cylinder center to the cone apex in raw coordinates.

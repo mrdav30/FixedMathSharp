@@ -10,8 +10,8 @@ using System;
 namespace FixedMathSharp.Geometry;
 
 /// <content>
-/// Exact bounded quadratic-field endpoint and vertex signs for the offset
-/// side of a finite cone. This does not isolate or approximate algebraic roots.
+/// Exact bounded quadratic-field endpoint and vertex signs for finite-axis
+/// solids. This does not isolate or approximate algebraic roots.
 /// </content>
 internal static partial class WideFiniteAxisIntersection
 {
@@ -42,6 +42,14 @@ internal static partial class WideFiniteAxisIntersection
     {
         lower = new StrictFieldBound(default, default, StrictOne);
         upper = new StrictFieldBound(StrictOne, default, StrictOne);
+        return ClipStrictChordBounds(y, direction, minimum, maximum, shiftCoefficient, radicand,
+            ref lower, ref upper);
+    }
+
+    private static bool ClipStrictChordBounds(Signed320 y, Signed320 direction,
+        Signed320 minimum, Signed320 maximum, Signed832 shiftCoefficient, Signed192 radicand,
+        ref StrictFieldBound lower, ref StrictFieldBound upper)
+    {
         Signed832 k = Signed832.ExtendValue(radicand);
         if (direction.IsZero)
         {
@@ -147,7 +155,8 @@ internal static partial class WideFiniteAxisIntersection
         ReadOnlySpan<ulong> radical, sbyte radicalSign, Signed832 radicand)
     {
         // All callers supply a positive radicand: one for rational queries,
-        // h^2+r^2 for capsules, or the positive generator discriminant for pairs.
+        // h^2+r^2 for cone sides, squared planar axis norm for slab rims,
+        // or the positive generator discriminant for pairs.
         if (rationalSign == 0)
             return radicalSign;
         if (radicalSign == 0 || radicalSign == rationalSign)

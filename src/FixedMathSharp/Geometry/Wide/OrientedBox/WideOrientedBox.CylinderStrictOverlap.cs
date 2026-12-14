@@ -99,7 +99,7 @@ internal static partial class WideOrientedBox
         if (sourceFrame.IsRigid)
             return DoesCenteredCylinderPenetrateTriangle(center, rotation, height, radius,
                 triangle, sourceFrame.RigidOrigin, sourceFrame.Rotation);
-        return TriangleCylinderContact.DoesPenetrate(triangle, sourceFrame, center, rotation, height, radius);
+        return TriangleCylinderContact.DoesPenetrate(triangle, sourceFrame, center, rotation, Signed192.Raw(height), radius);
     }
 
     internal static bool DoesCenteredCylinderPenetrateConvexHull(
@@ -110,11 +110,35 @@ internal static partial class WideOrientedBox
         if (sourceFrame.IsRigid)
             return DoesCenteredCylinderPenetrateConvexHull(center, rotation, height, radius,
                 sourceFrame.RigidOrigin, sourceFrame.Rotation, points, triangles, closedVolume);
+        return DoesCircularSweepPenetrateHull(sourceFrame, points, triangles, closedVolume, center,
+            rotation, Signed192.Raw(height), radius, default, default);
+    }
+
+    /// <summary>
+    /// Tests a finite vertical extrusion of a planar capsule against a closed
+    /// convex volume or independent surface triangles. Positive extents and
+    /// admitted source geometry are required. The seam and both end disks use
+    /// the exact planar axis in world X/Z, including fractional core endpoints.
+    /// </summary>
+    internal static bool DoesConvexHullPenetrateCapsuleSlab(in ScaledRigidFrame3d frame,
+        ReadOnlySpan<Vector3d> points, ReadOnlySpan<int> triangles, bool closedVolume,
+        Vector3d center, Fixed64 yaw, Fixed64 axisLength, Fixed64 radius, Fixed64 halfThickness)
+    {
+        Signed192 height = WideArithmetic.AddSigned192(Signed192.Raw(halfThickness), Signed192.Raw(halfThickness));
+        return DoesCircularSweepPenetrateHull(frame, points, triangles, closedVolume, center,
+            FixedQuaternion.Identity, height, radius, FixedSegment2d.GetRotatedPositiveYAxis(yaw), axisLength);
+    }
+
+    private static bool DoesCircularSweepPenetrateHull(in ScaledRigidFrame3d sourceFrame,
+        ReadOnlySpan<Vector3d> points, ReadOnlySpan<int> triangles, bool closedVolume, Vector3d center,
+        FixedQuaternion rotation, Signed192 height, Fixed64 radius, Vector2d coreDirection, Fixed64 coreLength)
+    {
         if (closedVolume && ContainsConvexHullPoint(sourceFrame, points, triangles, center, strict: true)) return true;
         for (int index = 0; index < triangles.Length; index += 3)
         {
             FixedTriangle face = new(points[triangles[index]], points[triangles[index + 1]], points[triangles[index + 2]]);
-            if (TriangleCylinderContact.DoesPenetrate(face, sourceFrame, center, rotation, height, radius)) return true;
+            if (TriangleCylinderContact.DoesPenetrate(face, sourceFrame, center, rotation, height, radius,
+                    coreDirection, coreLength)) return true;
         }
         return false;
     }

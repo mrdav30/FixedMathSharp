@@ -48,17 +48,22 @@ internal static partial class WideFiniteAxisIntersection
             return WideOrientedBox.DoCenteredRigidCapsulesOverlap(center, rotation, Vector3d.Up,
                 height, Fixed64.Zero, capsuleCenter, capsuleRotation, capsuleLocalAxis,
                 capsuleLength, capsuleRadius, strict: true);
-        StrictFiniteChord chord = CreateStrictFiniteChord(center, rotation, height,
-            capsuleCenter, capsuleRotation, capsuleLocalAxis, capsuleLength);
+        StrictFiniteChord chord = CreateStrictFiniteChord(center, rotation, Signed192.Raw(height),
+            capsuleCenter, new WideRationalBasis3d(capsuleRotation), capsuleLocalAxis, capsuleLength);
         Signed320 r = WideArithmetic.MultiplySigned192(Signed192.Raw(radius), chord.Scale);
         Signed320 s = WideArithmetic.MultiplySigned192(Signed192.Raw(capsuleRadius), chord.Scale);
+        return DoesStrictChordPenetrateCylinder(chord, r, s);
+    }
+
+    private static bool DoesStrictChordPenetrateCylinder(in StrictFiniteChord chord, Signed320 r, Signed320 s)
+    {
         Span<Signed576> radial = stackalloc Signed576[3];
         GetStrictRadialPolynomial(chord, radial);
         if (DoesStrictChordEnterCylinder(chord, radial,
                 WideArithmetic.SubtractSigned320(default, chord.HalfHeight), chord.HalfHeight,
                 WideArithmetic.AddSigned320(r, s)))
             return true;
-        if (capsuleRadius == Fixed64.Zero)
+        if (s.IsZero)
             return false;
         return DoesStrictChordEnterExpandedDisk(chord, radial, r, s, chord.HalfHeight)
             || DoesStrictChordEnterExpandedDisk(chord, radial, r, s,
@@ -83,8 +88,8 @@ internal static partial class WideFiniteAxisIntersection
             return WideOrientedBox.DoCenteredRigidCapsulesOverlap(center, rotation, Vector3d.Up,
                 height, Fixed64.Zero, capsuleCenter, capsuleRotation, capsuleLocalAxis,
                 capsuleLength, capsuleRadius, strict: true);
-        StrictFiniteChord chord = CreateStrictFiniteChord(center, rotation, height,
-            capsuleCenter, capsuleRotation, capsuleLocalAxis, capsuleLength);
+        StrictFiniteChord chord = CreateStrictFiniteChord(center, rotation, Signed192.Raw(height),
+            capsuleCenter, new WideRationalBasis3d(capsuleRotation), capsuleLocalAxis, capsuleLength);
         Signed320 r = WideArithmetic.MultiplySigned192(Signed192.Raw(radius), chord.Scale);
         Signed320 s = WideArithmetic.MultiplySigned192(Signed192.Raw(capsuleRadius), chord.Scale);
         Span<Signed576> radial = stackalloc Signed576[3];
@@ -104,11 +109,10 @@ internal static partial class WideFiniteAxisIntersection
     }
 
     private static StrictFiniteChord CreateStrictFiniteChord(Vector3d center, FixedQuaternion rotation,
-        Fixed64 height, Vector3d capsuleCenter, FixedQuaternion capsuleRotation,
+        Signed192 height, Vector3d capsuleCenter, in WideRationalBasis3d capsuleBasis,
         Vector3d localAxis, Fixed64 length)
     {
         WideRationalBasis3d basis = new(rotation);
-        WideRationalBasis3d capsuleBasis = new(capsuleRotation);
         WideRationalBasis3d relative = WideRationalBasis3d.CreateRelative(basis, capsuleBasis);
         WideAxis3 axis = WideRigidProjection.TransformLocalAxis(relative,
             Signed192.Raw(localAxis.X), Signed192.Raw(localAxis.Y), Signed192.Raw(localAxis.Z));
@@ -125,7 +129,7 @@ internal static partial class WideFiniteAxisIntersection
         // 2^232, scale below2^165, and scaled dimensions below2^230. These
         // bounds retain 65-bit origin differences and half-raw endpoints.
         return new StrictFiniteChord(px, py, pz, dx, dy, dz, scale,
-            WideArithmetic.MultiplySigned192(Signed192.Raw(height), halfScale));
+            WideArithmetic.MultiplySigned192(height, halfScale));
     }
 
     private static void GetStrictChordCoordinate(Signed192 translation, Signed320 axis,

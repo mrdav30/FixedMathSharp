@@ -7,6 +7,7 @@
 
 using System;
 using static FixedMathSharp.Geometry.CylinderContactAlgebra;
+using static FixedMathSharp.WideArithmetic;
 
 namespace FixedMathSharp.Geometry;
 
@@ -45,12 +46,51 @@ internal static class TriangleCylinderContact
     }
 
     internal static bool DoesPenetrate(FixedTriangle triangle, in ScaledRigidFrame3d sourceFrame,
-        Vector3d center, FixedQuaternion rotation, Fixed64 height, Fixed64 radius)
+        Vector3d center, FixedQuaternion rotation, Signed192 height, Fixed64 radius,
+        Vector2d coreDirection = default, Fixed64 coreLength = default)
     {
-        var geometry = new TriangleCircularGeometry(triangle, sourceFrame, center, rotation, Signed192.Raw(height), radius);
+        var geometry = sourceFrame.IsRigid
+            ? new TriangleCircularGeometry(triangle, sourceFrame.RigidOrigin, sourceFrame.Rotation, center, rotation, height, radius)
+            : new TriangleCircularGeometry(triangle, sourceFrame, center, rotation, height, radius);
         if (geometry.FaceNormal.IsZero) return false;
-        return TryGetContact(triangle, geometry, center, rotation, center, rotation, Signed192.Raw(height), radius,
-            out _, out _, default, default, strictOnly: true);
+        return TryGetContact(triangle, geometry, center, rotation, center, rotation, height, radius,
+            out _, out _, coreDirection, coreLength, strictOnly: true);
+    }
+
+    // Certify a separating side or end plane, or a vertex strictly inside
+    // the slab, before solving the full support fan. WithCore leaves at most
+    // 339 coordinate bits. Both squared projections together fit 832 bits.
+    private static bool? ClassifySlabVertices(in TriangleCircularGeometry geometry,
+        in WideDirection3d end, Vector2d direction)
+    {
+        long x = direction.X.m_rawValue, z = direction.Y.m_rawValue;
+        Signed576 extent = AddSigned576(MultiplySigned576(end.X, x), MultiplySigned576(end.Z, z));
+        Signed192 normSquared = AddSigned192(Fixed64.GetExactRawProduct(direction.X, direction.X),
+            Fixed64.GetExactRawProduct(direction.Y, direction.Y));
+        Signed832 bound = MultiplySigned832(MultiplySigned576ToSigned832(geometry.Radius, geometry.Radius), normSquared);
+        int outsideSide = 0, outsideEnd = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            WideDirection3d p = geometry.Vertex(i);
+            Signed576 side = SubtractSigned576(MultiplySigned576(p.X, z), MultiplySigned576(p.Z, x));
+            Signed832 distance = MultiplySigned576ToSigned832(side, side);
+            if (SubtractSigned832(distance, bound).Sign >= 0)
+                outsideSide += side.Sign;
+
+            Signed576 along = AddSigned576(MultiplySigned576(p.X, x), MultiplySigned576(p.Z, z));
+            Signed576 excess = SubtractSigned576(Absolute(along), extent);
+            if (excess.Sign > 0)
+            {
+                Signed832 axial = MultiplySigned576ToSigned832(excess, excess);
+                if (SubtractSigned832(axial, bound).Sign >= 0)
+                    outsideEnd += along.Sign;
+                distance = AddSigned832(distance, axial);
+            }
+            if (SubtractSigned832(distance, bound).Sign < 0
+                && SubtractSigned576(Absolute(p.Y), geometry.HalfHeight).Sign < 0)
+                return true;
+        }
+        return Math.Abs(outsideSide) == 3 || Math.Abs(outsideEnd) == 3 ? false : null;
     }
 
     private static bool TryGetContact(FixedTriangle triangle, in TriangleCircularGeometry inputGeometry,
@@ -66,6 +106,8 @@ internal static class TriangleCylinderContact
         {
             coreGeometry = inputGeometry.WithCore(coreDirection, coreLength, out coreOffset);
             geometry = ref coreGeometry;
+            if (strictOnly && ClassifySlabVertices(geometry, coreOffset, coreDirection) is bool result)
+                return result;
             coreAxis = new WideDirection3d(Signed576.ExtendValue(Signed192.Raw(coreDirection.X)), default,
                 Signed576.ExtendValue(Signed192.Raw(coreDirection.Y)));
         }
@@ -76,7 +118,7 @@ internal static class TriangleCylinderContact
         if (!TriangleCylinderAnalyticFeatures.TryGetBest(geometry, coreOffset, coreAxis, values, signs, direction, directionSigns,
                 out int gapSign, out int mask, out int coreSign, out bool faceMinimumCertified))
             return false;
-        if (strictOnly && gapSign == 0) return false;
+        if (strictOnly && (gapSign == 0 || faceMinimumCertified)) return gapSign > 0;
         bool strictOverlap = gapSign > 0;
         var best = new ConvexContactCandidate(values, signs, gapSign);
         TriangleCircularGeometry endpointGeometry;
