@@ -18,7 +18,7 @@
 		<IncludeSymbols>true</IncludeSymbols>
 		<DebugType>portable</DebugType>
 		<GenerateDocumentationFile>true</GenerateDocumentationFile>
-		<DocumentationFile>bin\$(Configuration)\$(TargetFramework)\FixedMathSharp.xml</DocumentationFile>
+		<DocumentationFile Condition="'$(ArtifactsPath)' == ''">bin\$(Configuration)\$(TargetFramework)\FixedMathSharp.xml</DocumentationFile>
 	</PropertyGroup>
 
 	<!-- Output Settings -->
@@ -26,7 +26,7 @@
 		<AssemblyName>FixedMathSharp</AssemblyName>
 		<RootNamespace>FixedMathSharp</RootNamespace>
 		<ProjectGuid>{61834921-141D-4BD5-9E75-31188DF32E93}</ProjectGuid>
-		<OutputPath>bin\$(Configuration)</OutputPath>
+		<OutputPath Condition="'$(ArtifactsPath)' == ''">bin\$(Configuration)</OutputPath>
 	</PropertyGroup>
 
 	<!-- NuGet Packaging Metadata -->

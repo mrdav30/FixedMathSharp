@@ -64,11 +64,23 @@ package pages after the workflows finish.
 ## Build local release archives
 
 Run the archive script from the repository root with the pinned SDK and
-`GitVersion.Tool` on `PATH`.
+`GitVersion.Tool` on `PATH`. Check the local branch, commit and tags first.
+The script uses the local GitVersion history without fetching.
 
 ```powershell
 ./.assets/scripts/set-version-and-build.ps1
 ```
 
-It builds Release and ReleaseLean and writes one ZIP per library project,
-framework, and configuration under `artifacts/releases/`.
+The script builds Release and ReleaseLean serially against published
+dependencies, even from a shell configured for local LSF development. Each
+profile has its own temporary restore and build outputs. The script checks
+assembly and dependency versions, rejects local LSF identities and verifies
+the MemoryPack or Lean shim dependency before archiving.
+
+Expect 12 ZIPs for three libraries, two frameworks and two profiles. Both
+builds and all archive checks must succeed before copying any ZIPs into
+`artifacts/releases/`. A successful run replaces matching filenames. To
+review a candidate separately, pass `-OutputDirectory artifacts/candidate`.
+Relative paths start at the solution root. The final copy replaces files
+individually. If it fails, rerun into an empty directory and verify the
+complete set before attaching archives to the release.

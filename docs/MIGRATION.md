@@ -1,5 +1,32 @@
 # FixedMathSharp Migration Guide
 
+## Migrating to v9.2.0
+
+Update the Standard or Lean packages you use to `9.2.0`, including any
+FixedMathSharp Chronicler and FluentAssertions companions. Rebuild dependent
+applications and adapters. Public API signatures and serialized layouts are
+unchanged from v9.1.2.
+
+### Revalidate imported and generated polygons
+
+`FixedConvex2dRelations.IsStrictlyConvex` now rejects a boundary that winds
+around more than once. Earlier versions could accept a triangle traced twice
+or a self-crossing star because every corner turned the same way.
+
+Supply at least three distinct vertices in clockwise or counterclockwise
+boundary order. Include each vertex once. The last vertex connects to the
+first automatically. For example, pass `[A, B, C]` for a triangle and remove
+any repeated traversal or closing copy of `A`. Check existing polygons before
+using them for colliders or queries. If validation fails, correct the source
+boundary before running the simulation.
+
+### Check clearance and replay
+
+Gravitas uses new internal geometry checks to distinguish exact touching
+from penetration for cones, convex prisms and extruded capsules. When
+upgrading coordinated builds, update all lockstep peers together and rerun
+clearance and replay checks, especially for edits near a touching boundary.
+
 ## Migrating to v9.1.0
 
 ### Chronicler 2.0.0 dependencies

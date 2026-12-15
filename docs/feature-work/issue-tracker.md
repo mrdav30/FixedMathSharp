@@ -20,7 +20,7 @@ active plans. File measured performance and allocation signals in the
 
 ## Active queue
 
-**Next issue ID:** `FMS-Issue-047`
+**Next issue ID:** `FMS-Issue-048`
 
 No active issues.
 
@@ -40,6 +40,7 @@ Dates and linked evidence reflect each investigation at closure.
 
 | Issue                                                                                                      | Resolved/closed | Outcome                                                                                                                                                                                                   | Evidence                                                                                             |
 | ---------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| FMS-Issue-047 | 2026-12-14 | Release archives use verified package builds and stage both profiles before copying ZIPs. | [Resolution](#fms-issue-047-resolution) |
 | FMS-Issue-046 | 2026-12-14 | Strict convexity now requires a single traversal of the boundary in either direction. | [Resolution](#fms-issue-046-resolution) |
 | FMS-Issue-045                                                                                              | 2026-11-22      | Aligned raw finite-witness rejection in Debug with Release, preserved the validated whole-hull assertion, and removed repeated box-topology allocation.                                                   | [Resolution](#fms-issue-045-resolution)                                                              |
 | FMS-Issue-044                                                                                              | 2026-11-16      | Made the epsilon predicate use the same strict component magnitude test in 2D, 3D, and 4D.                                                                                                                | [Record](done/2026-11-16-vector-epsilon-parity.md)                                                   |
@@ -91,6 +92,38 @@ Dates and linked evidence reflect each investigation at closure.
 advances the counter from 032 to 033, but no committed numbered entry or
 verified identity survives. Keep this slot reserved; do not infer a fix or
 assign it to an unrelated closed diagnostic.
+
+### FMS-Issue-047 resolution
+
+At `aa6b616`, six Standard ZIPs named for v9.2.0 contained
+`FixedMathSharp/0.0.0-fms-local-lsf` and source-built Chronicler dependencies.
+The Lean core package was generated after those ZIPs, but neither Lean
+companion package was refreshed and no Lean ZIPs appeared. The original build
+log was unavailable.
+
+The reproduction ran on Windows x64 with .NET SDK 10.0.405 and GitVersion
+6.4.0. To repeat it, use disposable copies of FixedMathSharp `aa6b616` and Chronicler
+`9ee09d2`, with the v9.1.2 tag in FixedMathSharp history. Set
+`$env:UseLocalLsfStack = 'true'` and run
+`./.assets/scripts/set-version-and-build.ps1` from FixedMathSharp. The
+reproduction used the same GitVersion JSON from `main` for the exported
+sources. The filename used `MajorMinorPatch` (9.2.0), while the inherited
+source setting selected development identities in `Directory.Build.props`.
+
+The old script wrote the Standard ZIPs immediately. Source references
+passed additional version properties to projects also built by the
+solution. Parallel builds wrote the same intermediate DLLs. The reproduction
+logged duplicate core builds, an MSB3026 retry and then CS2012 on the Lean
+`netstandard2.1` FixedMathSharp DLL. The script exited before creating Lean ZIPs.
+The file race is timing dependent. The original Lean error remains unknown.
+
+The [archive script](../../.assets/scripts/set-version-and-build.ps1) now
+forces package mode, serializes builds and isolates each profile. With
+source and MemoryPack overrides set, all 12 ZIPs had the expected assembly
+and dependency identities. Their compiled method bodies matched a separate
+package build. A controlled compile failure in ReleaseLean preserved the
+previous archive hashes and removed the temporary outputs. Reopen if either
+profile contains local identities or a build failure replaces prior archives.
 
 ### FMS-Issue-046 resolution
 

@@ -1,70 +1,85 @@
-# Import shared functions
-Set-Location (Split-Path $MyInvocation.MyCommand.Path)
-. .\utilities.ps1
+param([string]$OutputDirectory = 'artifacts/releases')
 
-# Locate solution directory and switch to it
-$solutionDir = Get-SolutionDirectory
-Set-Location $solutionDir
+$ErrorActionPreference = 'Stop'
+$solutionRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 
-# Ensure GitVersion environment variables are set
-Ensure-GitVersion-Environment
+function Assert-ReleaseOutput {
+    param($Directory, $Project, $Version, [bool]$Lean)
 
-$archiveRoot = Join-Path $solutionDir "artifacts"
-$archiveOutputDir = Join-Path $archiveRoot "releases"
+    $assembly = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $Directory "$Project.dll"))
+    if ($assembly.Name -ne $Project -or $assembly.Version.ToString() -ne $Version.AssemblySemVer) {
+        throw "Unexpected assembly in $Directory. Found $($assembly.FullName)."
+    }
 
-if (-not (Test-Path $archiveOutputDir)) {
-    New-Item -ItemType Directory -Path $archiveOutputDir -Force | Out-Null
+    $deps = Get-Content -LiteralPath (Join-Path $Directory "$Project.deps.json") -Raw | ConvertFrom-Json
+    $libraries = $deps.libraries.PSObject.Properties.Name
+    if ($libraries -notcontains "$Project/$($Version.MajorMinorPatch)" -or $libraries -match 'local-lsf') {
+        throw "Expected $Project $($Version.MajorMinorPatch) and published dependencies in $Directory."
+    }
+
+    $hasShim = [bool]($libraries -like 'Chronicler.MemoryPackShim/*')
+    $hasMemoryPack = [bool]($libraries -like 'MemoryPack.Core/*')
+    if ($hasShim -ne $Lean -or $hasMemoryPack -eq $Lean) {
+        throw "Unexpected MemoryPack dependencies in $Directory."
+    }
 }
 
-Write-Host "Archives will be written to: $archiveOutputDir"
+Push-Location -LiteralPath $solutionRoot
+try {
+    $json = dotnet-gitversion -output json -nofetch
+    if ($LASTEXITCODE -ne 0) { throw 'GitVersion failed.' }
+    $version = $json | ConvertFrom-Json
+    if ($version.MajorMinorPatch -notmatch '^\d+\.\d+\.\d+$' -or !$version.AssemblySemVer -or
+        !$version.AssemblySemFileVer -or !$version.InformationalVersion) {
+        throw 'GitVersion returned incomplete release metadata.'
+    }
 
-# Build and package for each release configuration
-$configurations = @("Release", "ReleaseLean")
+    # Command-line properties override any source-development settings inherited from the shell.
+    $buildArgs = @(
+        '-p:UseLocalLsfStack=false'
+        '-p:DisableTransitiveProjectReferences=false'
+        '-m:1'
+        '-p:BuildInParallel=false'
+        "-p:GitVersion_FullSemVer=$($version.MajorMinorPatch)"
+        "-p:GitVersion_AssemblySemVer=$($version.AssemblySemVer)"
+        "-p:GitVersion_AssemblySemFileVer=$($version.AssemblySemFileVer)"
+        "-p:GitVersion_InformationalVersion=$($version.InformationalVersion)"
+    )
 
-# Library projects to bundle — add new packages here as needed
-$libraryProjects = @(
-    "FixedMathSharp",
-    "FixedMathSharp.FluentAssertions",
-	"FixedMathSharp.Chronicler"
-)
+    $projects = 'FixedMathSharp', 'FixedMathSharp.Chronicler', 'FixedMathSharp.FluentAssertions'
+    $artifacts = New-Item -ItemType Directory -Path (Join-Path $solutionRoot 'artifacts') -Force
+    $stage = New-Item -ItemType Directory -Path (Join-Path $artifacts.FullName ".release-$([guid]::NewGuid())")
+    try {
+        foreach ($config in 'Release', 'ReleaseLean') {
+            $lean = $config -eq 'ReleaseLean'
+            $build = Join-Path $stage.FullName $config
+            dotnet build FixedMathSharp.slnx -c $config --artifacts-path $build "-p:DisableMemoryPack=$lean" @buildArgs
+            if ($LASTEXITCODE -ne 0) { throw "$config build failed." }
 
-foreach ($config in $configurations) {
-    # Build the project with the current configuration
-    Build-Project -Configuration $config
+            $label = $config.ToLowerInvariant()
+            foreach ($project in $projects) {
+                foreach ($framework in 'netstandard2.1', 'net10.0') {
+                    $directory = Join-Path $build "bin/$project/${label}_$framework"
+                    Assert-ReleaseOutput $directory $project $version $lean
+                    $name = "$project-v$($version.MajorMinorPatch)-$framework-$label.zip"
+                    Compress-Archive -Path "$directory/*" -DestinationPath (Join-Path $stage.FullName $name)
+                }
+            }
+        }
 
-	foreach ($projectName in $libraryProjects) {
-		# Output directory for this configuration
-		$releaseDir = Join-Path $solutionDir "src\$projectName\bin\$config"
-
-		# Determine archive label suffix (lowercase, hyphen-separated)
-		$configLabel = $config.ToLower() -replace "release", "release" # keeps "release" / "releaselean"
-
-		if (-not (Test-Path $releaseDir)) {
-			Write-Warning "Release directory not found for configuration '$config': $releaseDir"
-			continue
-		}
-
-		Get-ChildItem -Path $releaseDir -Directory | ForEach-Object {
-			$targetDir = $_.FullName
-			$frameworkName = $_.Name
-
-			# Construct final archive name
-			$zipFileName = "${projectName}-v$($Env:GitVersion_FullSemVer)-${frameworkName}-${configLabel}.zip"
-			$zipPath = Join-Path $archiveOutputDir $zipFileName
-
-			Write-Host "Creating archive: $zipPath"
-
-			if (Test-Path $zipPath) {
-				Remove-Item $zipPath -Force
-			}
-
-			Compress-Archive -Path "$targetDir\*" -DestinationPath $zipPath -Force
-
-			if (Test-Path $zipPath) {
-				Write-Host "Archive created for $frameworkName ($config)"
-			} else {
-				Write-Warning "Failed to create archive for $frameworkName ($config)"
-			}
-		}
-	}
+        # A failed build, validation or compression must leave previous release files alone.
+        $archives = @(Get-ChildItem -LiteralPath $stage.FullName -File -Filter '*.zip')
+        if ($archives.Count -ne 12) { throw "Expected 12 archives, found $($archives.Count)." }
+        $output = New-Item -ItemType Directory -Path $OutputDirectory -Force
+        Copy-Item -LiteralPath $archives.FullName -Destination $output.FullName -Force
+        Write-Host "Created 12 archives for v$($version.MajorMinorPatch) in $($output.FullName)"
+    }
+    finally {
+        if ($stage.Parent.FullName -eq $artifacts.FullName -and $stage.Name.StartsWith('.release-')) {
+            Remove-Item -LiteralPath $stage.FullName -Recurse -Force
+        }
+    }
+}
+finally {
+    Pop-Location
 }
