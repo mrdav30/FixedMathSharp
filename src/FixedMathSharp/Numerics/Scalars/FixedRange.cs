@@ -23,17 +23,25 @@ public partial struct FixedRange : IEquatable<FixedRange>, IFormattable
     , ISpanFormattable
 #endif
 {
-    #region Static Readonly Fields
+    #region Static Properties
 
     /// <summary>
     /// The degenerate range at <see cref="Fixed64.MinValue"/>.
     /// </summary>
-    public static readonly FixedRange MinRange = new(Fixed64.MinValue, Fixed64.MinValue);
+    public static FixedRange MinRange
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => new() { Min = Fixed64.MinValue, Max = Fixed64.MinValue };
+    }
 
     /// <summary>
     /// The degenerate range at <see cref="Fixed64.MaxValue"/>.
     /// </summary>
-    public static readonly FixedRange MaxRange = new(Fixed64.MaxValue, Fixed64.MaxValue);
+    public static FixedRange MaxRange
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => new() { Min = Fixed64.MaxValue, Max = Fixed64.MaxValue };
+    }
 
     #endregion
 

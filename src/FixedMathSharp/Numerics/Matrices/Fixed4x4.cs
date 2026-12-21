@@ -27,25 +27,21 @@ public partial struct Fixed4x4 : IEquatable<Fixed4x4>, IFormattable
     , ISpanFormattable
 #endif
 {
-    #region Static Readonly Fields
+    #region Static Properties
 
     /// <summary>
     /// Returns the identity matrix (diagonal elements set to 1).
     /// </summary>
-    public static readonly Fixed4x4 Identity = new(
-        Fixed64.One, Fixed64.Zero, Fixed64.Zero, Fixed64.Zero,
-        Fixed64.Zero, Fixed64.One, Fixed64.Zero, Fixed64.Zero,
-        Fixed64.Zero, Fixed64.Zero, Fixed64.One, Fixed64.Zero,
-        Fixed64.Zero, Fixed64.Zero, Fixed64.Zero, Fixed64.One);
+    public static Fixed4x4 Identity
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => new() { M11 = Fixed64.One, M22 = Fixed64.One, M33 = Fixed64.One, M44 = Fixed64.One };
+    }
 
     /// <summary>
     /// Returns a matrix with all elements set to zero.
     /// </summary>
-    public static readonly Fixed4x4 Zero = new(
-        Fixed64.Zero, Fixed64.Zero, Fixed64.Zero, Fixed64.Zero,
-        Fixed64.Zero, Fixed64.Zero, Fixed64.Zero, Fixed64.Zero,
-        Fixed64.Zero, Fixed64.Zero, Fixed64.Zero, Fixed64.Zero,
-        Fixed64.Zero, Fixed64.Zero, Fixed64.Zero, Fixed64.Zero);
+    public static Fixed4x4 Zero => default;
 
     #endregion
     #region Fields and Constants

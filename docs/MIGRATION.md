@@ -1,5 +1,32 @@
 # FixedMathSharp Migration Guide
 
+## Unreleased breaking change for matrix and range values
+
+Rebuild applications, libraries and Unity plugins that use these members when
+upgrading either Standard or Lean.
+
+| Type                      | Static members            |
+| ------------------------- | ------------------------- |
+| `Fixed3x3` and `Fixed4x4` | `Identity` and `Zero`     |
+| `FixedRange`              | `MinRange` and `MaxRange` |
+
+These members are now getter-only properties. Reading a field on a
+MemoryPack-enabled type could bring managed formatter registration into a Burst
+job and fail compilation with `BC1021`. The getters construct the values without
+static storage. Keep serialization outside Burst jobs.
+
+Ordinary reads such as `var matrix = Fixed4x4.Identity;` keep the same syntax.
+Each read returns an independent value. Matrix components, range endpoints and
+serialized instance layouts are unchanged.
+
+- Update the core, matching companions and adapters together. Recompile any
+  binary that reads the old fields, including the FluentAssertions companion.
+  Replacing the core DLL alone can cause `MissingFieldException`.
+- Copy the value to a local before passing it with explicit `in` or taking a
+  `ref readonly` reference.
+- For reflection and expression trees, use `GetProperty` and
+  `Expression.Property` in place of `GetField` and `Expression.Field`.
+
 ## Migrating to v9.2.0
 
 Update the Standard or Lean packages you use to `9.2.0`, including any
@@ -10,22 +37,22 @@ unchanged from v9.1.2.
 ### Revalidate imported and generated polygons
 
 `FixedConvex2dRelations.IsStrictlyConvex` now rejects a boundary that winds
-around more than once. Earlier versions could accept a triangle traced twice
-or a self-crossing star because every corner turned the same way.
+around more than once. Earlier versions could accept a triangle traced twice or
+a self-crossing star because every corner turned the same way.
 
 Supply at least three distinct vertices in clockwise or counterclockwise
-boundary order. Include each vertex once. The last vertex connects to the
-first automatically. For example, pass `[A, B, C]` for a triangle and remove
-any repeated traversal or closing copy of `A`. Check existing polygons before
-using them for colliders or queries. If validation fails, correct the source
-boundary before running the simulation.
+boundary order. Include each vertex once. The last vertex connects to the first
+automatically. For example, pass `[A, B, C]` for a triangle and remove any
+repeated traversal or closing copy of `A`. Check existing polygons before using
+them for colliders or queries. If validation fails, correct the source boundary
+before running the simulation.
 
 ### Check clearance and replay
 
-Gravitas uses new internal geometry checks to distinguish exact touching
-from penetration for cones, convex prisms and extruded capsules. When
-upgrading coordinated builds, update all lockstep peers together and rerun
-clearance and replay checks, especially for edits near a touching boundary.
+Gravitas uses new internal geometry checks to distinguish exact touching from
+penetration for cones, convex prisms and extruded capsules. When upgrading
+coordinated builds, update all lockstep peers together and rerun clearance and
+replay checks, especially for edits near a touching boundary.
 
 ## Migrating to v9.1.0
 

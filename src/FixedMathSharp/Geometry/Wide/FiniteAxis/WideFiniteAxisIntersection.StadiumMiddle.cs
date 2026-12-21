@@ -49,14 +49,14 @@ internal static partial class WideFiniteAxisIntersection
         WideOrientedBox.GetRelativeLocalPointNumerators(slabCenter, center, basis,
             out Signed192 x, out Signed192 y, out Signed192 z);
         for (int s = -1; s <= 1; s += 2)
-        for (int v = -1; v <= 1; v += 2)
-        {
-            if (s != side.VisibleSign && v != vertical.VisibleSign)
-                continue;
-            if (DoesStadiumEdgeEnterSolid(basis, x, y, z, direction, normal, k, span,
-                    s < 0 ? -radius : radius, v < 0 ? -halfThickness : halfThickness, h, rr, cone))
-                return true;
-        }
+            for (int v = -1; v <= 1; v += 2)
+            {
+                if (s != side.VisibleSign && v != vertical.VisibleSign)
+                    continue;
+                if (DoesStadiumEdgeEnterSolid(basis, x, y, z, direction, normal, k, span,
+                        s < 0 ? -radius : radius, v < 0 ? -halfThickness : halfThickness, h, rr, cone))
+                    return true;
+            }
         return false;
     }
 

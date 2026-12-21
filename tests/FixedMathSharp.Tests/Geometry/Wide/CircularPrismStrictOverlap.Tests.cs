@@ -50,10 +50,10 @@ public sealed class CircularPrismStrictOverlapTests
     {
         Vector2d[] polygon = { new(-2, -1), new(0, -1), new(2, -1), new(2, 1), new(-2, 1) };
         foreach (bool cone in new[] { false, true })
-        foreach (int y in new[] { -3, 3 })
-            Assert.Equal(expected, WideConvexPrismRelations.DoesCenteredCircularSolidPenetrateConvexPrism(
-                new Vector3d(1, y, 0), FixedQuaternion.Identity, Fixed64.Two + Fixed64.FromRaw(rawOffset),
-                Fixed64.Quarter, cone, Vector3d.Zero, Fixed64.Zero, polygon, Fixed64.Two));
+            foreach (int y in new[] { -3, 3 })
+                Assert.Equal(expected, WideConvexPrismRelations.DoesCenteredCircularSolidPenetrateConvexPrism(
+                    new Vector3d(1, y, 0), FixedQuaternion.Identity, Fixed64.Two + Fixed64.FromRaw(rawOffset),
+                    Fixed64.Quarter, cone, Vector3d.Zero, Fixed64.Zero, polygon, Fixed64.Two));
     }
 
     [Theory]
@@ -71,14 +71,14 @@ public sealed class CircularPrismStrictOverlapTests
         BigInteger square = BigInteger.Pow(x.m_rawValue, 2) + BigInteger.Pow(z.m_rawValue, 2);
         Assert.NotEqual(BigInteger.Pow(Fixed64.One.m_rawValue, 2), square);
         foreach (var footprint in new[] { Rectangle, clockwise })
-        foreach (int offset in new[] { -1, 0, 1 })
-        {
-            Fixed64 radius = Fixed64.One + Fixed64.FromRaw(offset);
-            Assert.Equal(square < BigInteger.Pow(radius.m_rawValue, 2),
-                WideConvexPrismRelations.DoesCenteredCircularSolidPenetrateConvexPrism(
-                    center, FixedQuaternion.Identity, Fixed64.Two, radius, cone,
-                    origin, yaw, footprint, Fixed64.Two));
-        }
+            foreach (int offset in new[] { -1, 0, 1 })
+            {
+                Fixed64 radius = Fixed64.One + Fixed64.FromRaw(offset);
+                Assert.Equal(square < BigInteger.Pow(radius.m_rawValue, 2),
+                    WideConvexPrismRelations.DoesCenteredCircularSolidPenetrateConvexPrism(
+                        center, FixedQuaternion.Identity, Fixed64.Two, radius, cone,
+                        origin, yaw, footprint, Fixed64.Two));
+            }
     }
 
     [Fact]
@@ -107,10 +107,10 @@ public sealed class CircularPrismStrictOverlapTests
             Fixed64.FromRaw(4 * fifth));
         Vector3d center = new Vector3d(x, Fixed64.Zero, z) * (Fixed64)640;
         foreach (bool cone in new[] { false, true })
-        foreach (long raw in new[] { clear, blocked })
-            Assert.Equal(raw == blocked, WideConvexPrismRelations.DoesCenteredCircularSolidPenetrateConvexPrism(
-                center, rotation, (Fixed64)800, Fixed64.FromRaw(raw), cone,
-                Vector3d.Zero, yaw, polygon, (Fixed64)1024));
+            foreach (long raw in new[] { clear, blocked })
+                Assert.Equal(raw == blocked, WideConvexPrismRelations.DoesCenteredCircularSolidPenetrateConvexPrism(
+                    center, rotation, (Fixed64)800, Fixed64.FromRaw(raw), cone,
+                    Vector3d.Zero, yaw, polygon, (Fixed64)1024));
     }
 
     [Theory]

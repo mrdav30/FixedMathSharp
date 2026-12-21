@@ -40,8 +40,8 @@ Dates and linked evidence reflect each investigation at closure.
 
 | Issue                                                                                                      | Resolved/closed | Outcome                                                                                                                                                                                                   | Evidence                                                                                             |
 | ---------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| FMS-Issue-047 | 2026-12-14 | Release archives use verified package builds and stage both profiles before copying ZIPs. | [Resolution](#fms-issue-047-resolution) |
-| FMS-Issue-046 | 2026-12-14 | Strict convexity now requires a single traversal of the boundary in either direction. | [Resolution](#fms-issue-046-resolution) |
+| FMS-Issue-047                                                                                              | 2026-12-14      | Release archives use verified package builds and stage both profiles before copying ZIPs.                                                                                                                 | [Resolution](#fms-issue-047-resolution)                                                              |
+| FMS-Issue-046                                                                                              | 2026-12-14      | Strict convexity now requires a single traversal of the boundary in either direction.                                                                                                                     | [Resolution](#fms-issue-046-resolution)                                                              |
 | FMS-Issue-045                                                                                              | 2026-11-22      | Aligned raw finite-witness rejection in Debug with Release, preserved the validated whole-hull assertion, and removed repeated box-topology allocation.                                                   | [Resolution](#fms-issue-045-resolution)                                                              |
 | FMS-Issue-044                                                                                              | 2026-11-16      | Made the epsilon predicate use the same strict component magnitude test in 2D, 3D, and 4D.                                                                                                                | [Record](done/2026-11-16-vector-epsilon-parity.md)                                                   |
 | FMS-Issue-043                                                                                              | 2026-11-16      | Fixed full-range 4D clamped interpolation and made the unclamped endpoint at one exact.                                                                                                                   | [Record](done/2026-11-16-vector4d-interpolation.md)                                                  |
@@ -97,39 +97,39 @@ assign it to an unrelated closed diagnostic.
 
 At `aa6b616`, six Standard ZIPs named for v9.2.0 contained
 `FixedMathSharp/0.0.0-fms-local-lsf` and source-built Chronicler dependencies.
-The Lean core package was generated after those ZIPs, but neither Lean
-companion package was refreshed and no Lean ZIPs appeared. The original build
-log was unavailable.
+The Lean core package was generated after those ZIPs, but neither Lean companion
+package was refreshed and no Lean ZIPs appeared. The original build log was
+unavailable.
 
-The reproduction ran on Windows x64 with .NET SDK 10.0.405 and GitVersion
-6.4.0. To repeat it, use disposable copies of FixedMathSharp `aa6b616` and Chronicler
+The reproduction ran on Windows x64 with .NET SDK 10.0.405 and GitVersion 6.4.0.
+To repeat it, use disposable copies of FixedMathSharp `aa6b616` and Chronicler
 `9ee09d2`, with the v9.1.2 tag in FixedMathSharp history. Set
 `$env:UseLocalLsfStack = 'true'` and run
 `./.assets/scripts/set-version-and-build.ps1` from FixedMathSharp. The
-reproduction used the same GitVersion JSON from `main` for the exported
-sources. The filename used `MajorMinorPatch` (9.2.0), while the inherited
-source setting selected development identities in `Directory.Build.props`.
+reproduction used the same GitVersion JSON from `main` for the exported sources.
+The filename used `MajorMinorPatch` (9.2.0), while the inherited source setting
+selected development identities in `Directory.Build.props`.
 
-The old script wrote the Standard ZIPs immediately. Source references
-passed additional version properties to projects also built by the
-solution. Parallel builds wrote the same intermediate DLLs. The reproduction
-logged duplicate core builds, an MSB3026 retry and then CS2012 on the Lean
-`netstandard2.1` FixedMathSharp DLL. The script exited before creating Lean ZIPs.
-The file race is timing dependent. The original Lean error remains unknown.
+The old script wrote the Standard ZIPs immediately. Source references passed
+additional version properties to projects also built by the solution. Parallel
+builds wrote the same intermediate DLLs. The reproduction logged duplicate core
+builds, an MSB3026 retry and then CS2012 on the Lean `netstandard2.1`
+FixedMathSharp DLL. The script exited before creating Lean ZIPs. The file race
+is timing dependent. The original Lean error remains unknown.
 
-The [archive script](../../.assets/scripts/set-version-and-build.ps1) now
-forces package mode, serializes builds and isolates each profile. With
-source and MemoryPack overrides set, all 12 ZIPs had the expected assembly
-and dependency identities. Their compiled method bodies matched a separate
-package build. A controlled compile failure in ReleaseLean preserved the
-previous archive hashes and removed the temporary outputs. Reopen if either
-profile contains local identities or a build failure replaces prior archives.
+The [archive script](../../.assets/scripts/set-version-and-build.ps1) now forces
+package mode, serializes builds and isolates each profile. With source and
+MemoryPack overrides set, all 12 ZIPs had the expected assembly and dependency
+identities. Their compiled method bodies matched a separate package build. A
+controlled compile failure in ReleaseLean preserved the previous archive hashes
+and removed the temporary outputs. Reopen if either profile contains local
+identities or a build failure replaces prior archives.
 
 ### FMS-Issue-046 resolution
 
-`FixedConvex2dRelations.IsStrictlyConvex` accepted two invalid boundaries
-on `de203cd` and `72fa5b8`. Gravitas `58dd2914` accepted both as colliders.
-On `4d0e7174`, construction accepted the repeated triangle and
+`FixedConvex2dRelations.IsStrictlyConvex` accepted two invalid boundaries on
+`de203cd` and `72fa5b8`. Gravitas `58dd2914` accepted both as colliders. On
+`4d0e7174`, construction accepted the repeated triangle and
 `Query2D.OverlapPolygon` accepted the star.
 
 - Repeated triangle `[(0,0),(2,0),(0,2),(0,0),(2,0),(0,2)]`.
@@ -137,35 +137,35 @@ On `4d0e7174`, construction accepted the repeated triangle and
 
 Every corner turns the same way in both examples. With nonzero, consistent
 turns, each edge direction advances by less than half a revolution. Every
-revolution therefore crosses twice between rising and non-rising edges.
-Count those transitions around the entire cycle and require exactly two.
-The linear scan uses `Vector2d.OrientationSign` for exact full-range turns
-and constant storage. Closed containment and contact queries retain their
-separate support for repeated offsets and collinear edges.
+revolution therefore crosses twice between rising and non-rising edges. Count
+those transitions around the entire cycle and require exactly two. The linear
+scan uses `Vector2d.OrientationSign` for exact full-range turns and constant
+storage. Closed containment and contact queries retain their separate support
+for repeated offsets and collinear edges.
 
 The regression checks both windings and every starting vertex. An independent
-check enumerated all 597,780 ordered sequences of three through six points
-from `{0,1,2}²`, allowing repeats. It required every other vertex to lie
-strictly on the same side of every oriented edge. Exactly 1,240 sequences
-qualified. The previous predicate accepted 22,056 extra sequences. The
-corrected predicate agreed on every input.
+check enumerated all 597,780 ordered sequences of three through six points from
+`{0,1,2}²`, allowing repeats. It required every other vertex to lie strictly on
+the same side of every oriented edge. Exactly 1,240 sequences qualified. The
+previous predicate accepted 22,056 extra sequences. The corrected predicate
+agreed on every input.
 
-On Windows x64, .NET 10.0.16 Release, three single-core launches with
-tiering disabled measured valid `(i, i²)` chains starting at zero. Across
-51 batches of 2,048 checks after 12 warmup batches, the four-vertex median
-fell from 135–142 ns to 32 ns and the 64-vertex median from 1.91–2.03 µs
-to 435–439 ns. A 60 Hz Gravitas square overlap with one kinematic circle
-and a complete step measured 16.7–16.8 µs versus 16.8–18.5 µs previously
-in batches of 16. All warmed paths allocated 0 B and the host replay
-hash matched. These timings apply to valid inputs.
+On Windows x64, .NET 10.0.16 Release, three single-core launches with tiering
+disabled measured valid `(i, i²)` chains starting at zero. Across 51 batches of
+2,048 checks after 12 warmup batches, the four-vertex median fell from 135–142
+ns to 32 ns and the 64-vertex median from 1.91–2.03 µs to 435–439 ns. A 60 Hz
+Gravitas square overlap with one kinematic circle and a complete step measured
+16.7–16.8 µs versus 16.8–18.5 µs previously in batches of 16. All warmed paths
+allocated 0 B and the host replay hash matched. These timings apply to valid
+inputs.
 
-Local Release and ReleaseLean validation passed 7,639 and 7,617 core tests,
-49 Chronicler companion tests per configuration, and 9,073 and 8,965
-Gravitas tests against the sibling source. Both repositories passed the
-full line, branch and executable-method coverage gates. All 63 Gravitas
-replay frames matched the flat-prism baseline in each configuration.
-Both `netstandard2.1` builds and the FixedMathSharp DocFX build passed.
-The Gravitas regressions require the corrected provider in CI.
+Local Release and ReleaseLean validation passed 7,639 and 7,617 core tests, 49
+Chronicler companion tests per configuration, and 9,073 and 8,965 Gravitas tests
+against the sibling source. Both repositories passed the full line, branch and
+executable-method coverage gates. All 63 Gravitas replay frames matched the
+flat-prism baseline in each configuration. Both `netstandard2.1` builds and the
+FixedMathSharp DocFX build passed. The Gravitas regressions require the
+corrected provider in CI.
 
 ### FMS-Issue-045 resolution
 

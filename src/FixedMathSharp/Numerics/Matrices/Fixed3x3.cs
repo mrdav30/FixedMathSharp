@@ -26,17 +26,21 @@ public partial struct Fixed3x3 : IEquatable<Fixed3x3>, IFormattable
     , ISpanFormattable
 #endif
 {
-    #region Static Readonly
+    #region Static Properties
 
     /// <summary>
     /// Returns the identity matrix (no scaling, rotation, or translation).
     /// </summary>
-    public static readonly Fixed3x3 Identity = new(Vector3d.FromDouble(1f, 0f, 0f), Vector3d.FromDouble(0f, 1f, 0f), Vector3d.FromDouble(0f, 0f, 1f));
+    public static Fixed3x3 Identity
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => new() { M11 = Fixed64.One, M22 = Fixed64.One, M33 = Fixed64.One };
+    }
 
     /// <summary>
     /// Returns a matrix with all elements set to zero.
     /// </summary>
-    public static readonly Fixed3x3 Zero = new(Vector3d.FromDouble(0f, 0f, 0f), Vector3d.FromDouble(0f, 0f, 0f), Vector3d.FromDouble(0f, 0f, 0f));
+    public static Fixed3x3 Zero => default;
 
     #endregion
 
