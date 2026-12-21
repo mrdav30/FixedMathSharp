@@ -41,7 +41,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: mrdav30/Chronicler
-          ref: 78e6d932987fdac683b27f7c74f8446f21f6c472
+          ref: 5df36778da71ae07817ac2c919c3f33379a69f73
           path: Chronicler
           persist-credentials: false
 
