@@ -43,6 +43,34 @@ through the environment so explicit sibling assembly identities are preserved.
 See
 [branch-specific CI dependencies](docs/releasing.md#branch-specific-ci-dependencies).
 
+### NativeAOT checks
+
+The [native consumer](tests/Consumers/NativeAot) checks raw fixed-point layout
+and complete step counts. It restores a local position with source-generated
+JSON metadata, builds a parented transform, and verifies its local Chronicler
+hash, world-space composition, and inverse behavior. Standard also checks frozen
+MemoryPack bytes for a scalar, matrix, curve, and Chronicler collections with
+explicit formatter registration.
+
+Run each operation in a fresh process so a save cannot prime a load. For
+example, on Windows with published dependencies, run the following commands.
+
+```powershell
+dotnet publish tests/Consumers/NativeAot/NativeAot.csproj -c Release -r win-x64 -p:GeneratePackageOnBuild=false -o artifacts/native
+if ($LASTEXITCODE) { throw "NativeAOT publish failed" }
+foreach ($case in 'math', 'load', 'save', 'binary-load', 'binary-save') {
+    ./artifacts/native/NativeAot.exe $case
+    if ($LASTEXITCODE) { throw "NativeAOT $case failed" }
+}
+```
+
+Repeat with `ReleaseLean` and only `math`, `load`, and `save`. For Linux use
+`linux-x64` and `./artifacts/native/NativeAot`. For sibling sources, pass both
+source properties and `-m:1` as above. The
+[build workflow](.github/workflows/build-and-test.yml) fails on trimming and
+NativeAOT warnings from FixedMathSharp and its Chronicler companion. Inspect
+dependency warnings separately.
+
 ## Coverage gate
 
 CI requires 100% reported line, branch, and executable-method coverage for

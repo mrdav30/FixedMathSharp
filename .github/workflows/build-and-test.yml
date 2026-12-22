@@ -92,3 +92,21 @@ jobs:
       - name: Enforce Full Coverage
         shell: pwsh
         run: ./.assets/scripts/assert-full-coverage.ps1 -CoverageDirectory artifacts/coverage
+
+      - name: Check cold NativeAOT consumers
+        shell: pwsh
+        run: |
+          $rid = if ($IsWindows) { 'win-x64' } else { 'linux-x64' }
+          $app = if ($IsWindows) { './artifacts/native/NativeAot.exe' } else { './artifacts/native/NativeAot' }
+          dotnet publish tests/Consumers/NativeAot/NativeAot.csproj -c ${{ matrix.configuration }} -r $rid -p:GeneratePackageOnBuild=false -p:UseLocalLsfStack=${{ env.UseLocalLsfStack }} -p:DisableTransitiveProjectReferences=${{ env.UseLocalLsfStack }} -m:1 -p:BuildInParallel=false -o artifacts/native 2>&1 | Tee-Object -Variable publishLog
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($publishLog -match 'IL\d+:\s+FixedMathSharp\.') {
+            throw 'FixedMathSharp emitted trimming or NativeAOT warnings.'
+          }
+
+          $cases = @('math', 'load', 'save')
+          if ('${{ matrix.configuration }}' -eq 'Release') { $cases += @('binary-load', 'binary-save') }
+          foreach ($case in $cases) {
+            & $app $case
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

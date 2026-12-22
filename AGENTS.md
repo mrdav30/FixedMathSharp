@@ -34,7 +34,8 @@ Read these in order before making non-trivial changes:
 1. [`README.md`](README.md) for package orientation and supported packages.
 2. [`FixedMathSharp.slnx`](FixedMathSharp.slnx) and the project files for the
    area being changed. The solution includes the core, Chronicler, and
-   FluentAssertions packages plus core, Chronicler, and benchmark test projects.
+   FluentAssertions packages plus core tests, Chronicler tests, benchmarks and a
+   NativeAOT consumer.
 3. The relevant package under [`src`](src). Core math changes begin under
    [`src/FixedMathSharp`](src/FixedMathSharp).
 4. The matching test file under
@@ -310,11 +311,10 @@ Serialization compatibility is intentional.
 
 ## Build, Test, And Coverage Workflows
 
-Solution: [`FixedMathSharp.slnx`](FixedMathSharp.slnx), with core, Chronicler,
-and FluentAssertions packages plus core, Chronicler, and benchmark test
-projects. `global.json` selects the .NET 10 SDK for `.slnx` tooling consistency.
-Install the .NET 10 runtime as well to execute the `net10.0` tests and
-benchmarks; the runtime packages target `netstandard2.1` and `net10.0`.
+[`global.json`](global.json) selects the .NET 10 SDK for
+[`FixedMathSharp.slnx`](FixedMathSharp.slnx). Install the .NET 10 runtime as
+well to execute the `net10.0` tests and benchmarks; the runtime packages target
+`netstandard2.1` and `net10.0`.
 
 Typical local workflow:
 
@@ -349,6 +349,11 @@ before publishing the DocFX API site, conceptual guides, and coverage report as
 one GitHub Pages artifact. The coverage workflow depends on the `build-and-test`
 workflow name. DocFX builds with warnings treated as errors and validates
 generated pages, local links, and assets before deployment.
+
+Run the [NativeAOT checks](CONTRIBUTING.md#nativeaot-checks) in both profiles
+for changes to math layout, serialization, the Chronicler bridge or
+dependencies. Keep frozen loads separate from saves and review dependency
+warnings separately from warnings owned by FixedMathSharp.
 
 Runtime version selection is centralized in `Directory.Build.props`. Package
 mode consumes GitVersion values when present and otherwise falls back to
