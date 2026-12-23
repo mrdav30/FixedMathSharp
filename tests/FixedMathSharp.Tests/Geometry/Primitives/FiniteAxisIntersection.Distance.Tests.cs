@@ -166,6 +166,37 @@ public sealed partial class FiniteAxisIntersectionTests
         }
     }
 
+    [Theory]
+    [InlineData(32)]
+    [InlineData(54)]
+    public void RadialDistanceIntervals_RoundBothCrossingsAroundRawMidpoints(int shift)
+    {
+        long radiusRaw = 1L << shift;
+        Fixed64 extent = Fixed64.FromRaw(2 * radiusRaw);
+        var query2d = new FixedSegment2d(
+            new Vector2d(-extent, Fixed64.Zero), new Vector2d(extent, Fixed64.Zero));
+        var query3d = new FixedSegment(
+            new Vector3d(-extent, Fixed64.Zero, Fixed64.Zero),
+            new Vector3d(extent, Fixed64.Zero, Fixed64.Zero));
+        Fixed64 radius = Fixed64.FromRaw(radiusRaw);
+
+        // The crossings are at 1/4 and 3/4 of the supplied distance. Straddle
+        // both midpoint parities with each of the two square-root kernels.
+        for (long total = 4 * radiusRaw + 1; total <= 4 * radiusRaw + 7; total++)
+        {
+            Fixed64 distance = Fixed64.FromRaw(total);
+            Assert.True(query2d.TryGetCircleIntersectionDistanceInterval(
+                new FixedBoundCircle(Vector2d.Zero, radius), distance, out Fixed64 entry2d, out Fixed64 exit2d));
+            Assert.True(query3d.TryGetSphereIntersectionDistanceInterval(
+                new FixedBoundSphere(Vector3d.Zero, radius), distance, out Fixed64 entry3d, out Fixed64 exit3d));
+
+            Assert.Equal(RoundRawRatioToEven(total, 4), entry2d.m_rawValue);
+            Assert.Equal(RoundRawRatioToEven(3 * total, 4), exit2d.m_rawValue);
+            Assert.Equal(entry2d, entry3d);
+            Assert.Equal(exit2d, exit3d);
+        }
+    }
+
     [Fact]
     public void RadialDistanceIntervals_RetainTwoRawTransverseChordAtHalfway()
     {

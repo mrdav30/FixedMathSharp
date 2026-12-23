@@ -589,6 +589,26 @@ public sealed class WideFiniteAxisArithmeticTests
             WideArithmetic.GetFloorSquareRoot(ToSigned704(value)));
     }
 
+    [Theory]
+    [InlineData(192)]
+    [InlineData(195)]
+    [InlineData(319)]
+    [InlineData(320)]
+    [InlineData(321)]
+    [InlineData(703)]
+    public void Signed704_FloorSquareRoot_MatchesOracleNearSquaresAndWidthLimits(int bits)
+    {
+        BigInteger maximum = (BigInteger.One << bits) - 1;
+        BigInteger root = IntegerSquareRoot(maximum);
+        BigInteger square = root * root;
+        foreach (BigInteger value in new[] { square - 1, square, square + 1, maximum })
+        {
+            AssertSigned576(
+                IntegerSquareRoot(value),
+                WideArithmetic.GetFloorSquareRoot(ToSigned704(value)));
+        }
+    }
+
     [Fact]
     public void Signed576_RawRatio_RoundsToEvenAndRejectsUnrepresentableResults()
     {

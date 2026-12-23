@@ -162,7 +162,7 @@ internal static partial class WideFiniteAxisIntersection
             scaledSquareRoot);
         Fixed64.TryGetSignedRawRatio(
             numerator,
-            Signed576.ExtendValue(coefficient),
+            coefficient,
             out Fixed64 candidate);
 
         long upperRaw = candidate.m_rawValue;
@@ -206,7 +206,7 @@ internal static partial class WideFiniteAxisIntersection
             scaledSquareRoot);
         Fixed64.TryGetSignedRawRatio(
             numerator,
-            Signed576.ExtendValue(coefficient),
+            coefficient,
             out Fixed64 candidate);
 
         long lowerRaw = candidate.m_rawValue;

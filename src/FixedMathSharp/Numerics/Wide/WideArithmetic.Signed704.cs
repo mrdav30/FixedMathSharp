@@ -79,12 +79,22 @@ internal static partial class WideArithmetic
         if (value.IsZero)
             return default;
 
+        int bitLength = GetBitLength(value);
+        // The five-word kernel computes the same floor while the sign bit stays clear.
+        if (bitLength <= 319)
+        {
+            Signed192 rootValue = GetFloorSquareRoot(
+                new Signed320(value.Word4, value.Word3, value.Word2, value.Word1, value.Word0),
+                out _);
+            return Signed576.ExtendValue(rootValue);
+        }
+
         Span<ulong> root = stackalloc ulong[6];
         Span<ulong> remainder = stackalloc ulong[6];
         Span<ulong> candidate = stackalloc ulong[6];
         root.Clear();
         remainder.Clear();
-        for (int pairIndex = (GetBitLength(value) - 1) >> 1; pairIndex >= 0; pairIndex--)
+        for (int pairIndex = (bitLength - 1) >> 1; pairIndex >= 0; pairIndex--)
         {
             ShiftLeftMagnitude(remainder, 2);
             remainder[0] |= GetBitPair(value, pairIndex);

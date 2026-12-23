@@ -27,6 +27,47 @@ No active benchmark signals.
 
 ## Resolved
 
+### Scaled roots for sphere and circle distance intervals
+
+2026-12-23 · Gravitas GRV-Benchmark-060. Each synchronized volley
+in the 128-player objective arena needed 64 sphere intervals. All scaled
+discriminants in the sampled impacts occupied 195 bits. Use the
+existing five-word square root through 319 bits and retain the
+eleven-word calculation for larger values. Keep the coefficient
+at five words when dividing each crossing numerator. This selects
+normalized division with the same nearest-even result. Preserve
+midpoint correction and clipping.
+
+Mean ns per interval ± half the 99.9% confidence interval.
+All 32 child launches succeeded with zero raw allocated bytes.
+The moving-away controls reject before the root calculation.
+
+| Query | Scale | HEAD | Changed |
+| --- | ---: | ---: | ---: |
+| Circle hit | 1 | 3,302.8 ± 5.87 | 1,270.9 ± 5.03 |
+| Sphere hit | 1 | 3,342.9 ± 9.53 | 1,286.6 ± 14.67 |
+| Circle moving away | 1 | 110.7 ± 0.20 | 110.7 ± 0.38 |
+| Sphere moving away | 1 | 120.6 ± 0.10 | 120.5 ± 0.30 |
+| Circle hit | 100,000 | 5,005.2 ± 37.55 | 1,470.6 ± 10.62 |
+| Sphere hit | 100,000 | 4,999.3 ± 5.51 | 1,481.4 ± 6.17 |
+| Circle moving away | 100,000 | 111.5 ± 0.18 | 111.5 ± 1.11 |
+| Sphere moving away | 100,000 | 120.6 ± 0.13 | 119.9 ± 0.36 |
+
+Compare `fb5f164` with the working change using the Release runner
+on Windows x64 (i7-9700K, SDK 10.0.405, .NET 10.0.16).
+Use sibling Chronicler `9cf9296`, `UseLocalLsfStack=true`,
+`DisableTransitiveProjectReferences=true`, `BuildInParallel=false`,
+`DOTNET_PROCESSOR_COUNT=2` and `DOTNET_TieredCompilation=0`.
+Build serially and run the compiled benchmark DLL with
+`finite-axis-intersection --filter '*Circle2DDistanceInterval*' '*Sphere3DDistanceInterval*' '*MovingAwayDistanceInterval*' --launchCount 2 --warmupCount 4 --iterationCount 12 --iterationTime 150 --exporters json`.
+
+Use the repeat with the changed build first. A concurrent
+performance run overlapped the initial comparison. The confirmed
+gain is in interval solving. Gravitas still missed its 5 ms
+physics allowance on 73 of 220 sustained impacts versus 71 on
+HEAD. Reopen if representative profiles again show that roots
+or rounding dominate the impact cost, or if wider inputs regress.
+
 ### Debug cylinder-polytope topology allocation
 
 Resolved 2026-11-22. Debug materialized a field handle for each box query (72
