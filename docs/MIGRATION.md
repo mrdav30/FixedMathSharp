@@ -1,6 +1,16 @@
 # FixedMathSharp Migration Guide
 
-## Unreleased breaking change for matrix and range values
+## Migrating to v10.0.0
+
+Update the Standard or Lean packages you use to `10.0.0`, including the matching
+Chronicler and FluentAssertions companions. Update any direct Chronicler
+references to `2.1.1` or later. Standard now uses MemoryPack `1.22.0`. If you
+use custom array formatters on any runtime or state-backed JSON under NativeAOT,
+review the
+[Chronicler upgrade notes](https://github.com/mrdav30/Chronicler/releases/tag/v2.1.1)
+before loading existing saves.
+
+### Rebuild callers of matrix and range properties
 
 Rebuild applications, libraries and Unity plugins that use these members when
 upgrading either Standard or Lean.
