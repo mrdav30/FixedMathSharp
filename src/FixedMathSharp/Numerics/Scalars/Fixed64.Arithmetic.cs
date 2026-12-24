@@ -266,6 +266,8 @@ public partial struct Fixed64
         return 0;
     }
 
+    // Keep the four squares together inside the comparison without expanding every vector caller.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void GetMagnitudeSquaredWords(
         Fixed64 x,
         Fixed64 y,
