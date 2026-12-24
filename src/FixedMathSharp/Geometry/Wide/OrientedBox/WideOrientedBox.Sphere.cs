@@ -125,30 +125,19 @@ internal static partial class WideOrientedBox
         bool outsideY = WideArithmetic.CompareMagnitude(localY, yExtent) > 0;
         bool outsideZ = WideArithmetic.CompareMagnitude(localZ, zExtent) > 0;
 
+        // With at most one outside coordinate, signed clearance to the
+        // nearest face gives the exact depth. Edges and corners need a norm.
+        int outsideCount = (outsideX ? 1 : 0) + (outsideY ? 1 : 0) + (outsideZ ? 1 : 0);
+        if (outsideCount <= 1)
+        {
+            return TryGetFaceSphereContact(
+                center, orientation, basis, sphereCenter, sphereRotation, sphereRadius,
+                localX, localY, localZ, xExtent, yExtent, zExtent, out contact);
+        }
+
         Signed320 boxLocalX = GetClampedNumerator(localX, xExtent, outsideX);
         Signed320 boxLocalY = GetClampedNumerator(localY, yExtent, outsideY);
         Signed320 boxLocalZ = GetClampedNumerator(localZ, zExtent, outsideZ);
-        if (!(outsideX || outsideY || outsideZ))
-        {
-            return TryGetContainedSphereContact(
-                center,
-                orientation,
-                basis,
-                sphereCenter,
-                sphereRotation,
-                sphereRadius,
-                localX,
-                localY,
-                localZ,
-                xExtent,
-                yExtent,
-                zExtent,
-                boxLocalX,
-                boxLocalY,
-                boxLocalZ,
-                out contact);
-        }
-
         Signed320 denominatorSquared = WideArithmetic.MultiplySigned192(
             basis.Denominator,
             basis.Denominator);
@@ -200,8 +189,7 @@ internal static partial class WideOrientedBox
             sphereRadius,
             deltaX,
             deltaY,
-            deltaZ,
-            true);
+            deltaZ);
         Fixed64 depth = GetRoundedRadialDepth(
             sphereRadius,
             squaredDistance,
@@ -218,7 +206,7 @@ internal static partial class WideOrientedBox
         return true;
     }
 
-    private static bool TryGetContainedSphereContact(
+    private static bool TryGetFaceSphereContact(
         Vector3d center,
         FixedQuaternion orientation,
         WideRationalBasis3d basis,
@@ -231,113 +219,74 @@ internal static partial class WideOrientedBox
         Signed320 xExtent,
         Signed320 yExtent,
         Signed320 zExtent,
-        Signed320 boxLocalX,
-        Signed320 boxLocalY,
-        Signed320 boxLocalZ,
         out FixedContactAnchors contact)
     {
-        Signed320 xClearance = WideArithmetic.SubtractSigned320(
-            xExtent,
-            GetMagnitude(localX));
-        Signed320 yClearance = WideArithmetic.SubtractSigned320(
-            yExtent,
-            GetMagnitude(localY));
-        Signed320 zClearance = WideArithmetic.SubtractSigned320(
-            zExtent,
-            GetMagnitude(localZ));
-        int axis;
+        // A sole negative clearance always wins. Inside, preserve X/Y/Z tie order.
+        Signed320 xClearance = WideArithmetic.SubtractSigned320(xExtent, GetMagnitude(localX));
+        Signed320 yClearance = WideArithmetic.SubtractSigned320(yExtent, GetMagnitude(localY));
+        Signed320 zClearance = WideArithmetic.SubtractSigned320(zExtent, GetMagnitude(localZ));
+        Signed320 clearance;
+        Signed192 x, y, z;
         bool negative;
-        if (WideArithmetic.CompareMagnitude(xClearance, yClearance) <= 0
-            && WideArithmetic.CompareMagnitude(xClearance, zClearance) <= 0)
+        if (CompareSigned(xClearance, yClearance) <= 0 && CompareSigned(xClearance, zClearance) <= 0)
         {
-            axis = 0;
+            clearance = xClearance;
+            localX = GetSignedExtent(localX, xExtent);
+            (x, y, z) = (basis.Xx, basis.Xy, basis.Xz);
             negative = localX.Sign < 0;
-            boxLocalX = negative
-                ? WideArithmetic.SubtractSigned320(default, xExtent)
-                : xExtent;
         }
-        else if (WideArithmetic.CompareMagnitude(yClearance, zClearance) <= 0)
+        else if (CompareSigned(yClearance, zClearance) <= 0)
         {
-            axis = 1;
+            clearance = yClearance;
+            localY = GetSignedExtent(localY, yExtent);
+            (x, y, z) = (basis.Yx, basis.Yy, basis.Yz);
             negative = localY.Sign < 0;
-            boxLocalY = negative
-                ? WideArithmetic.SubtractSigned320(default, yExtent)
-                : yExtent;
         }
         else
         {
-            axis = 2;
+            clearance = zClearance;
+            localZ = GetSignedExtent(localZ, zExtent);
+            (x, y, z) = (basis.Zx, basis.Zy, basis.Zz);
             negative = localZ.Sign < 0;
-            boxLocalZ = negative
-                ? WideArithmetic.SubtractSigned320(default, zExtent)
-                : zExtent;
         }
 
-        Vector3d boxLocalPoint = GetRationalLocalPoint(
-            basis,
-            boxLocalX,
-            boxLocalY,
-            boxLocalZ);
-
-        Vector3d normal = axis switch
-        {
-            0 => GetAxis(
-                basis.Xx,
-                basis.Xy,
-                basis.Xz,
-                basis.Denominator,
-                negative),
-            1 => GetAxis(
-                basis.Yx,
-                basis.Yy,
-                basis.Yz,
-                basis.Denominator,
-                negative),
-            _ => GetAxis(
-                basis.Zx,
-                basis.Zy,
-                basis.Zz,
-                basis.Denominator,
-                negative),
-        };
-        FixedPointAnchor sphereAnchor = axis switch
-        {
-            0 => GetSphereSurfaceAnchor(
-                sphereCenter,
-                sphereRotation,
-                sphereRadius,
-                ToSigned576(basis.Xx),
-                ToSigned576(basis.Xy),
-                ToSigned576(basis.Xz),
-                !negative),
-            1 => GetSphereSurfaceAnchor(
-                sphereCenter,
-                sphereRotation,
-                sphereRadius,
-                ToSigned576(basis.Yx),
-                ToSigned576(basis.Yy),
-                ToSigned576(basis.Yz),
-                !negative),
-            _ => GetSphereSurfaceAnchor(
-                sphereCenter,
-                sphereRotation,
-                sphereRadius,
-                ToSigned576(basis.Zx),
-                ToSigned576(basis.Zy),
-                ToSigned576(basis.Zz),
-                !negative),
-        };
-        Signed320 clearance = axis switch
-        {
-            0 => xClearance,
-            1 => yClearance,
-            _ => zClearance,
-        };
         Signed320 depthNumerator = WideArithmetic.AddSigned320(
-            WideArithmetic.MultiplySigned192(
-                Signed192.Raw(sphereRadius),
-                basis.Denominator),
-            clearance);
+            GetExtentNumerator(sphereRadius, basis.Denominator), clearance);
+        if (depthNumerator.Sign < 0)
+        {
+            contact = default;
+            return false;
+        }
+
+        if (negative)
+            (x, y, z) = (WideArithmetic.Negate(x), WideArithmetic.Negate(y), WideArithmetic.Negate(z));
+
+        Vector3d normal;
+        Vector3d boxLocalPoint;
+        bool axisAligned = orientation == FixedQuaternion.Identity;
+        if (axisAligned)
+        {
+            // The identity basis has denominator one. Clamping to the face
+            // bounds every local coordinate by a representable half-extent.
+            normal = new Vector3d(x.Sign, y.Sign, z.Sign);
+            boxLocalPoint = new Vector3d(
+                Fixed64.FromRaw(unchecked((long)localX.Word0)),
+                Fixed64.FromRaw(unchecked((long)localY.Word0)),
+                Fixed64.FromRaw(unchecked((long)localZ.Word0)));
+        }
+        else
+        {
+            // Outside, the exact center-to-face delta is a positive multiple
+            // of this axis. Preserve radial normalization and its rounding.
+            normal = clearance.Sign < 0
+                ? WideNormalization.GetNormalized(ToSigned576(x), ToSigned576(y), ToSigned576(z))
+                : GetAxis(x, y, z, basis.Denominator, false);
+            boxLocalPoint = GetRationalLocalPoint(basis, localX, localY, localZ);
+        }
+
+        FixedPointAnchor sphereAnchor = GetFaceSphereAnchor(
+            sphereCenter, sphereRotation, sphereRadius, axisAligned,
+            normal, x, y, z);
         Signed320 maximumNumerator = WideArithmetic.MultiplySigned192(
             Signed192.Raw(Fixed64.MaxValue),
             basis.Denominator);
@@ -369,27 +318,32 @@ internal static partial class WideOrientedBox
         return true;
     }
 
+    private static FixedPointAnchor GetFaceSphereAnchor(
+        Vector3d sphereCenter, FixedQuaternion rotation, Fixed64 radius,
+        bool axisAligned, Vector3d normal, Signed192 x, Signed192 y, Signed192 z)
+    {
+        // For a cardinal face, the quaternion leaves its axis fixed exactly
+        // when its vector part is parallel to the axis. The radial product
+        // then has no sub-raw remainder and needs no local projection.
+        Vector3d spin = new(rotation.X, rotation.Y, rotation.Z);
+        return axisAligned
+            && Vector3d.Cross(normal, spin) == Vector3d.Zero
+            ? new FixedPointAnchor(sphereCenter, rotation, Vector3d.Zero, -normal * radius)
+            : GetSphereSurfaceAnchor(sphereCenter, rotation, radius,
+                ToSigned576(x), ToSigned576(y), ToSigned576(z));
+    }
+
     private static FixedPointAnchor GetSphereSurfaceAnchor(
         Vector3d sphereCenter,
         FixedQuaternion rotation,
         Fixed64 radius,
         Signed576 directionX,
         Signed576 directionY,
-        Signed576 directionZ,
-        bool negate)
+        Signed576 directionZ)
     {
-        if (negate)
-        {
-            directionX = WideArithmetic.SubtractSigned576(
-                default,
-                directionX);
-            directionY = WideArithmetic.SubtractSigned576(
-                default,
-                directionY);
-            directionZ = WideArithmetic.SubtractSigned576(
-                default,
-                directionZ);
-        }
+        directionX = WideArithmetic.SubtractSigned576(default, directionX);
+        directionY = WideArithmetic.SubtractSigned576(default, directionY);
+        directionZ = WideArithmetic.SubtractSigned576(default, directionZ);
 
         WideRationalBasis3d basis = new(rotation);
         Signed576 localX = GetProjectionNumerator(

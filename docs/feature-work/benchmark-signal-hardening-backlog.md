@@ -27,6 +27,40 @@ No active benchmark signals.
 
 ## Resolved
 
+### Exact squared lengths in diagonal steering
+
+2026-12-23 · Trailblazer TRB-Benchmark-040. Keep
+`Fixed64.CompareMagnitudeSquared` shared. Request inlining only on
+`GetMagnitudeSquaredWords` so the comparison can accumulate both sums locally.
+The non-tiered x64 JIT previously called the helper for one operand. The
+scalar-limit caller stayed at 84 bytes. Forcing both layers inline expanded it
+to 563 bytes and more than doubled the cost of a general 3D comparison in a
+mixed 2D/3D/4D loop. Discarded that version.
+
+Mean µs ± half the 99.9% confidence interval per 256 comparisons, before →
+after. All 16 child launches completed with 0 raw bytes.
+
+| Tiering |                Two 3D vectors |         Against an axis limit |
+| ------- | ----------------------------: | ----------------------------: |
+| Default | 2.481 ± 0.018 → 2.552 ± 0.017 | 2.236 ± 0.018 → 2.273 ± 0.014 |
+| Off     | 4.358 ± 0.020 → 3.146 ± 0.004 | 4.244 ± 0.008 → 3.107 ± 0.010 |
+
+Default-tiering timings were mixed. Eight balanced pairs calling the same warmed
+benchmarks directly gave 2.533 → 2.456 and 2.538 → 2.498 µs (medians).
+Disassembled Tier 1 instructions matched for both benchmark methods and the
+comparison. With tiering off, 64 Trailblazer motors reversing every frame used
+3–4% fewer cycles in diagonal walking and capped flight. Reopen if the gain
+disappears or general vector comparisons slow down consistently.
+
+Use Windows x64, i7-9700K, SDK 10.0.405 and .NET 10.0.16. Compare `64b1aba` with
+the same benchmark additions in both builds and Chronicler `9cf9296`. Set
+`UseLocalLsfStack=true`, `DisableTransitiveProjectReferences=true`,
+`BuildInParallel=false` and `DOTNET_PROCESSOR_COUNT=2`. Follow the
+[Release build](../../tests/FixedMathSharp.Benchmarks/README.md) with `-m:1`.
+Run the compiled DLL with
+`vector3d --filter '*CompareMagnitudeSquared*' --iterationCount 12 --iterationTime 180 --exporters json --warmupCount 5 --launchCount 2`.
+Repeat in reverse build order with `DOTNET_TieredCompilation=0`.
+
 ### Scaled roots for sphere and circle distance intervals
 
 2026-12-23 · Gravitas GRV-Benchmark-060. Each synchronized volley
@@ -67,6 +101,40 @@ gain is in interval solving. Gravitas still missed its 5 ms
 physics allowance on 73 of 220 sustained impacts versus 71 on
 HEAD. Reopen if representative profiles again show that roots
 or rounding dominate the impact cost, or if wider inputs regress.
+
+### Sphere contacts on a box face
+
+2026-12-23 · Gravitas GRV-Benchmark-060. All 128 floor contacts per sampled
+objective impact had one outside coordinate. Share signed clearance with
+contained contacts and keep exterior normal rounding. A sphere spinning around
+an unrotated box's face normal retains its cardinal support exactly. Edges and
+corners still use radial distance.
+
+Mean ns per call ± half the 99.9% confidence interval. Compare `64b1aba` with
+the working change using the same benchmark bodies in both builds.
+
+| Sphere query       |            HEAD |         Changed |
+| ------------------ | --------------: | --------------: |
+| Floor tangency     | 2,157.4 ± 47.26 |    617.3 ± 4.04 |
+| Rotated face       | 6,420.8 ± 93.41 | 1,984.3 ± 11.26 |
+| One raw unit clear |   946.4 ± 27.05 |    442.2 ± 1.32 |
+| Edge               | 2,602.8 ± 58.37 | 2,523.8 ± 66.95 |
+| Primary contact    | 1,850.5 ± 15.55 | 1,856.3 ± 24.32 |
+| Strict overlap     |    458.9 ± 1.61 |    449.7 ± 2.70 |
+
+Run the compiled Release runner on Windows x64 (i7-9700K, SDK 10.0.405, .NET
+10.0.16) with Chronicler `9cf9296`, `UseLocalLsfStack=true`,
+`DisableTransitiveProjectReferences=true`, `BuildInParallel=false`,
+`DOTNET_PROCESSOR_COUNT=2` and `DOTNET_TieredCompilation=0`. Build serially and
+run
+`oriented-box-anchor --filter '*Sphere*' --launchCount 2 --warmupCount 4 --iterationCount 12 --iterationTime 150 --exporters json`.
+
+All 24 launches succeeded with zero raw allocated bytes. The edge and primary
+contact intervals overlap. The strict overlap implementation is unchanged. In
+Gravitas at `dad8d791`, the 128 floor contacts per objective impact fell from
+332–339 to 101–102 µs at the median in two pairs. Reopen if full-step profiles
+again identify face contacts as a bottleneck or if edge or corner workloads show
+a repeatable regression.
 
 ### Debug cylinder-polytope topology allocation
 

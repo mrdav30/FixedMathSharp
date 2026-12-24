@@ -60,7 +60,7 @@ public class OrientedBoxAnchorBenchmarks
         new FixedQuaternion((Fixed64)(-1), (Fixed64)(-9), (Fixed64)7, Fixed64.Zero).Normalized,
         new Vector3d(Fixed64.FromFraction(83, 100),
             Fixed64.FromFraction(75, 100), Fixed64.FromFraction(52, 100)));
-    private readonly FixedOrientedBox _parallelCylinderBox = new(
+    private readonly FixedOrientedBox _halfUnitBox = new(
         Vector3d.Zero, FixedQuaternion.Identity,
         new Vector3d(Fixed64.Half, Fixed64.Half, Fixed64.Half));
     private readonly FixedTriangle _triangle = new(
@@ -104,10 +104,14 @@ public class OrientedBoxAnchorBenchmarks
     {
         if (!CapsulePrimary() || !CapsuleStrict() || !CapsuleAlignedSide() || !CapsuleThinFace()
             || !CapsuleAsymmetricCorner() || !CapsuleClippedEdge() || !SpherePrimary() || !SphereStrict()
+            || !SphereRotatedFace() || !SphereEdge()
             || !CylinderManifold() || !CylinderStrict()
             || !CylinderParallelManifold() || !CylinderObliquePrimary()
             || !CylinderZeroRadiusPrimary())
             throw new InvalidOperationException("Strict box controls must retain their intended positive overlap.");
+
+        if (!SphereFloor() || SphereFaceMiss())
+            throw new InvalidOperationException("Sphere tangency and one raw unit of separation must differ.");
 
         // Cap clipping independently certifies this miss; both contact shapes
         // must agree before any measured workload starts.
@@ -153,7 +157,7 @@ public class OrientedBoxAnchorBenchmarks
 
     [Benchmark]
     public bool CapsuleAlignedSide() =>
-        _parallelCylinderBox.TryGetCenteredCapsuleContact(Vector3d.Right * Fixed64.FromFraction(3, 4),
+        _halfUnitBox.TryGetCenteredCapsuleContact(Vector3d.Right * Fixed64.FromFraction(3, 4),
             FixedQuaternion.Identity, Vector3d.Up, Fixed64.Two, Fixed64.Half, out _);
 
     [Benchmark]
@@ -226,7 +230,7 @@ public class OrientedBoxAnchorBenchmarks
     public bool CylinderParallelManifold()
     {
         Span<FixedContactLocalPoints> contacts = stackalloc FixedContactLocalPoints[4];
-        return _parallelCylinderBox.TryGetCenteredCylinderContact(
+        return _halfUnitBox.TryGetCenteredCylinderContact(
             new Vector3d(Fixed64.Zero, Fixed64.FromFraction(3, 4), Fixed64.Zero),
             FixedQuaternion.Identity, Vector3d.Up,
             Fixed64.One, Fixed64.Half, contacts, out _, out _);
@@ -240,7 +244,7 @@ public class OrientedBoxAnchorBenchmarks
 
     [Benchmark]
     public bool CylinderZeroRadiusPrimary() =>
-        _parallelCylinderBox.TryGetCenteredCylinderContact(
+        _halfUnitBox.TryGetCenteredCylinderContact(
             new Vector3d(Fixed64.Zero, Fixed64.FromFraction(3, 4), Fixed64.Zero),
             FixedQuaternion.Identity, Vector3d.Up,
             Fixed64.One, Fixed64.Zero, out _);
@@ -255,6 +259,26 @@ public class OrientedBoxAnchorBenchmarks
             _triangleRotation,
             Fixed64.One,
             out _);
+
+    [Benchmark]
+    public bool SphereFloor() =>
+        _halfUnitBox.TryGetSphereContact(
+            Vector3d.Up, FixedQuaternion.Identity, Fixed64.Half, out _);
+
+    [Benchmark]
+    public bool SphereRotatedFace() =>
+        _box.TryGetSphereContact(
+            new Vector3d(0, 2, 0), _triangleRotation, (Fixed64)2, out _);
+
+    [Benchmark]
+    public bool SphereEdge() =>
+        _halfUnitBox.TryGetSphereContact(
+            new Vector3d(1, 1, 0), _triangleRotation, Fixed64.One, out _);
+
+    [Benchmark]
+    public bool SphereFaceMiss() =>
+        _halfUnitBox.TryGetSphereContact(
+            Vector3d.Up, FixedQuaternion.Identity, Fixed64.Half - Fixed64.MinIncrement, out _);
 
     [Benchmark]
     public bool SphereStrict() =>
