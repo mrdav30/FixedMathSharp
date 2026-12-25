@@ -131,7 +131,11 @@ public class FiniteAxisIntersectionBenchmarks
             (Fixed64)29,
             (Fixed64)11);
 
-        if (!Circle2DDistanceInterval()
+        if (!Circle2DDisplacementAdmission()
+            || !Circle2DDisplacementInterval()
+            || !Sphere3DDisplacementAdmission()
+            || !Sphere3DDisplacementInterval()
+            || !Circle2DDistanceInterval()
             || !Sphere3DDistanceInterval()
             || !Capsule2DIntersectionInterval()
             || !Capsule3DIntersectionInterval()
@@ -165,6 +169,26 @@ public class FiniteAxisIntersectionBenchmarks
         if (Circle2DMovingAwayDistanceInterval() || Sphere3DMovingAwayDistanceInterval())
             throw new InvalidOperationException("Moving-away distance scenarios must miss their targets.");
     }
+
+    [Benchmark]
+    public bool Circle2DDisplacementAdmission() =>
+        WideFiniteAxisIntersection.IntersectsCircleAlongDisplacement(
+            _query2D.Start, _query2D.Delta, _circle, _radialExpansion);
+
+    [Benchmark]
+    public bool Circle2DDisplacementInterval() =>
+        WideFiniteAxisIntersection.TryGetCircleDirectionDistanceInterval(
+            _query2D.Start, _query2D.Delta, _circle, _radialExpansion, _boundedRayMaximum, out _, out _);
+
+    [Benchmark]
+    public bool Sphere3DDisplacementAdmission() =>
+        WideFiniteAxisIntersection.IntersectsSphereAlongDisplacement(
+            _query3D.Start, _query3D.Delta, _sphere, _radialExpansion);
+
+    [Benchmark]
+    public bool Sphere3DDisplacementInterval() =>
+        WideFiniteAxisIntersection.TryGetSphereDirectionDistanceInterval(
+            _query3D.Start, _query3D.Delta, _sphere, _radialExpansion, _boundedRayMaximum, out _, out _);
 
     [Benchmark]
     public bool Circle2DDistanceInterval() =>

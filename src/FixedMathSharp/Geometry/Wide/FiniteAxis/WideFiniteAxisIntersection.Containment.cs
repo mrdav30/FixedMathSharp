@@ -14,6 +14,45 @@ namespace FixedMathSharp.Geometry;
 /// </content>
 internal static partial class WideFiniteAxisIntersection
 {
+    internal static bool IntersectsCircleAlongDisplacement(
+        Vector2d position,
+        Vector2d displacement,
+        FixedBoundCircle circle,
+        Fixed64 radiusExpansion) =>
+        IntersectsExpandedBall(
+            GetDot(position, circle.Center, position, circle.Center),
+            GetDirectionDot(displacement, circle.Center, position),
+            GetDirectionDot(displacement, displacement),
+            GetExpandedRadius(circle.Radius, radiusExpansion));
+
+    internal static bool IntersectsSphereAlongDisplacement(
+        Vector3d position,
+        Vector3d displacement,
+        FixedBoundSphere sphere,
+        Fixed64 radiusExpansion) =>
+        IntersectsExpandedBall(
+            GetDot(position, sphere.Center, position, sphere.Center),
+            GetDirectionDot(displacement, sphere.Center, position),
+            GetDirectionDot(displacement, displacement),
+            GetExpandedRadius(sphere.Radius, radiusExpansion));
+
+    // The relative endpoint and the sum of radii can both exceed Fixed64.
+    // Keep |center - start - displacement|² wide for the end cap.
+    private static bool IntersectsExpandedBall(
+        Signed192 startSquared,
+        Signed192 projection,
+        Signed192 lengthSquared,
+        Signed192 expandedRadius)
+    {
+        Signed192 endSquared = WideArithmetic.SubtractSigned192(
+            WideArithmetic.AddSigned192(startSquared, lengthSquared),
+            WideArithmetic.Double(projection));
+
+        return IsCapsulePointContained(
+            startSquared, endSquared, projection, lengthSquared,
+            GetSquaredRadius(expandedRadius), strict: false);
+    }
+
     internal static bool AreSegmentEndpointDistancesAtLeast(
         FixedSegment2d first,
         FixedSegment2d second,

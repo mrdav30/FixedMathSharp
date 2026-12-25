@@ -70,6 +70,54 @@ public sealed partial class FiniteAxisIntersectionTests
     }
 
     [Fact]
+    public void CircleDisplacement_ShouldIncludeTangencyAndRejectOneRawMisses()
+    {
+        var circle = new FixedBoundCircle(Vector2d.Zero, Fixed64.Half);
+        Fixed64 outside = Fixed64.One + Fixed64.MinIncrement;
+
+        bool Intersects(Vector2d start, Vector2d displacement) =>
+            WideFiniteAxisIntersection.IntersectsCircleAlongDisplacement(
+                start, displacement, circle, Fixed64.Half);
+
+        Assert.True(Intersects(Vector2d.Right, Vector2d.Right));
+        Assert.False(Intersects(Vector2d.Right * outside, Vector2d.Right));
+        Assert.True(Intersects(Vector2d.Left * Fixed64.Two, Vector2d.Right));
+        Assert.False(Intersects(Vector2d.Left * (Fixed64.One + outside), Vector2d.Right));
+        Assert.True(Intersects(new Vector2d(-Fixed64.One, Fixed64.One), Vector2d.Right * Fixed64.Two));
+        Assert.False(Intersects(new Vector2d(-Fixed64.One, outside), Vector2d.Right * Fixed64.Two));
+        Assert.True(Intersects(Vector2d.Zero, Vector2d.Zero));
+        Assert.False(Intersects(Vector2d.Right * outside, Vector2d.Zero));
+    }
+
+    [Fact]
+    public void CircleDisplacement_ShouldKeepWideRadiusSumAndCenterDifference()
+    {
+        var start = new Vector2d(Fixed64.MinValue, Fixed64.Zero);
+        var circle = new FixedBoundCircle(new Vector2d(Fixed64.MaxValue, Fixed64.Zero), Fixed64.MaxValue);
+        // The center distance exceeds the expanded radius by exactly one raw unit.
+        Assert.False(WideFiniteAxisIntersection.IntersectsCircleAlongDisplacement(
+            start, Vector2d.Zero, circle, Fixed64.MaxValue));
+        Assert.True(WideFiniteAxisIntersection.IntersectsCircleAlongDisplacement(
+            start, Vector2d.Right * Fixed64.MinIncrement, circle, Fixed64.MaxValue));
+    }
+
+    [Fact]
+    public void SphereDisplacement_ShouldIncludeTangencyAndRejectOneRawMissesAlongDepth()
+    {
+        var sphere = new FixedBoundSphere(Vector3d.Zero, Fixed64.Half);
+
+        bool Intersects(Fixed64 depth) =>
+            WideFiniteAxisIntersection.IntersectsSphereAlongDisplacement(
+                new Vector3d(-Fixed64.One, Fixed64.Zero, depth),
+                Vector3d.Right * Fixed64.Two,
+                sphere,
+                Fixed64.Half);
+
+        Assert.True(Intersects(Fixed64.One));
+        Assert.False(Intersects(Fixed64.One + Fixed64.MinIncrement));
+    }
+
+    [Fact]
     public void RadialDirectionDistanceIntervals_DoNotConstructEndpointOrNormalizeChord()
     {
         Fixed64 startX = Fixed64.MaxValue - Fixed64.Two;
@@ -78,6 +126,11 @@ public sealed partial class FiniteAxisIntersectionTests
         var direction2d = new Vector2d((Fixed64)4, Fixed64.Zero);
         var direction3d = new Vector3d((Fixed64)4, Fixed64.Zero, Fixed64.Zero);
 
+        Assert.True(WideFiniteAxisIntersection.IntersectsCircleAlongDisplacement(
+            start2d,
+            direction2d,
+            new FixedBoundCircle(new Vector2d(Fixed64.MaxValue, Fixed64.Zero), Fixed64.One),
+            Fixed64.Zero));
         Assert.True(WideFiniteAxisIntersection.TryGetCircleDirectionDistanceInterval(
             start2d,
             direction2d,
@@ -86,6 +139,11 @@ public sealed partial class FiniteAxisIntersectionTests
             (Fixed64)4,
             out Fixed64 highEntry2d,
             out Fixed64 highExit2d));
+        Assert.True(WideFiniteAxisIntersection.IntersectsSphereAlongDisplacement(
+            start3d,
+            direction3d,
+            new FixedBoundSphere(new Vector3d(Fixed64.MaxValue, Fixed64.Zero, Fixed64.Zero), Fixed64.One),
+            Fixed64.Zero));
         Assert.True(WideFiniteAxisIntersection.TryGetSphereDirectionDistanceInterval(
             start3d,
             direction3d,
@@ -109,6 +167,11 @@ public sealed partial class FiniteAxisIntersectionTests
         var center2d = new Vector2d(Fixed64.Zero, oneRaw);
         var center3d = new Vector3d(center2d.X, center2d.Y, Fixed64.Zero);
 
+        Assert.True(WideFiniteAxisIntersection.IntersectsCircleAlongDisplacement(
+            new Vector2d((Fixed64)(-100_000), Fixed64.Zero),
+            transverseDirection2d,
+            new FixedBoundCircle(center2d, Fixed64.Zero),
+            Fixed64.Zero));
         Assert.True(WideFiniteAxisIntersection.TryGetCircleDirectionDistanceInterval(
             new Vector2d((Fixed64)(-100_000), Fixed64.Zero),
             transverseDirection2d,
@@ -117,6 +180,11 @@ public sealed partial class FiniteAxisIntersectionTests
             (Fixed64)200_000,
             out Fixed64 transverseEntry2d,
             out Fixed64 transverseExit2d));
+        Assert.True(WideFiniteAxisIntersection.IntersectsSphereAlongDisplacement(
+            new Vector3d((Fixed64)(-100_000), Fixed64.Zero, Fixed64.Zero),
+            transverseDirection3d,
+            new FixedBoundSphere(center3d, Fixed64.Zero),
+            Fixed64.Zero));
         Assert.True(WideFiniteAxisIntersection.TryGetSphereDirectionDistanceInterval(
             new Vector3d((Fixed64)(-100_000), Fixed64.Zero, Fixed64.Zero),
             transverseDirection3d,
