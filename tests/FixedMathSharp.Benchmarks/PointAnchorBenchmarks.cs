@@ -45,6 +45,15 @@ public class PointAnchorBenchmarks
         FixedQuaternion.FromAxisAngle(Vector3d.Right, Fixed64.PiOver4),
         new Vector3d(-2, 4, 1),
         new Vector3d(-Fixed64.Half, Fixed64.One, Fixed64.Half));
+    private readonly FixedPointAnchor2d _sameOrigin2d = new(
+        new Vector2d(5, -3),
+        Fixed64.Zero,
+        new Vector2d(2, 1),
+        new Vector2d(-Fixed64.Half, Fixed64.FromFraction(1, 4)));
+    private readonly FixedPointAnchor2d _pivot2d = new(
+        new Vector2d(5, -3),
+        Fixed64.Zero,
+        Vector2d.Zero);
     private readonly FixedPointAnchor2d _anchor2d = new(
         new Vector2d(5, -3),
         Fixed64.PiOver3,
@@ -79,6 +88,10 @@ public class PointAnchorBenchmarks
             _other,
             Vector3d.Right,
             out _);
+
+    [Benchmark]
+    public bool SameOriginIdentityOffset2d() =>
+        _sameOrigin2d.TryGetOffsetFrom(_pivot2d, out _);
 
     [Benchmark]
     public bool RelativeOffset2d() =>

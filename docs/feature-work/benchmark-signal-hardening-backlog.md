@@ -27,6 +27,35 @@ No active benchmark signals.
 
 ## Resolved
 
+### Unrotated planar anchor offsets
+
+2026-12-24 · Gravitas GRV-Benchmark-059. In a 1,024-shot planar impact, all
+1,536 contact levers shared their origin with the corresponding motion anchor.
+Both rotations were zero and neither anchor had a hidden exact term. Half the
+levers included a separate local displacement. Cancel the shared origin and use
+`Vector2d.TrySubtractSums` on the four local terms, retaining the wide
+difference even if a local sum overflows. Keep the original paths for rotation,
+different origins and exact residuals. Reopen if another measured anchor
+distribution makes those paths a bottleneck.
+
+Compare `7aa5c594` with the added fixture against the same build with the
+shortcut. Use Windows x64, i7-9700K, SDK 10.0.405, .NET 10.0.16, Release,
+`DOTNET_TieredCompilation=0`, `UseLocalLsfStack=true`, `BuildInParallel=false`
+and `DisableTransitiveProjectReferences=true` in the parent and children. Use
+Chronicler `66e67060` from Gravitas `d1b6cea6`. Run the
+[benchmark DLL](../benchmarking.md) with
+`--filter '*PointAnchorBenchmarks.*Offset2d' --warmupCount 4 --iterationCount 12 --iterationTime 150 --launchCount 2`.
+Mean ns ± half the 99.9% confidence interval per operation, before → after. All
+eight measured child processes exited successfully with zero raw bytes.
+
+| Operation                          |       Before |          After |
+| ---------------------------------- | -----------: | -------------: |
+| SameOriginIdentityOffset2d         | 466.1 ± 4.06 |  18.84 ± 0.270 |
+| RelativeOffset2d (rotated control) | 800.0 ± 7.48 | 786.29 ± 2.863 |
+
+The Gravitas game-scale plan records full steps and controls. Captures are under
+`artifacts/offset-059-d1b6cea6/` in that checkout.
+
 ### Exact squared lengths in diagonal steering
 
 2026-12-23 · Trailblazer TRB-Benchmark-040. Keep

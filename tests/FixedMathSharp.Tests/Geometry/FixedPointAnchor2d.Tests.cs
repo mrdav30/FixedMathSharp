@@ -116,6 +116,57 @@ public sealed class FixedPointAnchor2dTests
     }
 
     [Fact]
+    public void TryGetOffsetFrom_UnrotatedSharedOriginCancelsOverflowingLocalSums()
+    {
+        Vector2d face = new(Fixed64.MaxValue, Fixed64.MinValue);
+        FixedPointAnchor2d first = new(Vector2d.One, Fixed64.Zero, face, new Vector2d(3, -1));
+        FixedPointAnchor2d second = new(Vector2d.One, Fixed64.Zero, face, new Vector2d(1, -4));
+
+        Assert.True(first.TryGetOffsetFrom(second, out Vector2d offset));
+        Assert.Equal(new Vector2d(2, 3), offset);
+    }
+
+    [Fact]
+    public void TryGetOffsetFrom_UnrotatedSharedOriginRejectsOneAxisOverflowAtomically()
+    {
+        FixedPointAnchor2d first = new(
+            Vector2d.One, Fixed64.Zero, new Vector2d(Fixed64.One, Fixed64.MaxValue));
+        FixedPointAnchor2d second = new(Vector2d.One, Fixed64.Zero, -Vector2d.Forward);
+
+        Assert.False(first.TryGetOffsetFrom(second, out Vector2d offset));
+        Assert.Equal(default, offset);
+    }
+
+    [Fact]
+    public void TryGetOffsetFrom_SharedOriginPreservesRotationOfEitherAnchor()
+    {
+        FixedPointAnchor2d first = new(Vector2d.One, Fixed64.Zero, Vector2d.Right);
+        FixedPointAnchor2d second = new(Vector2d.One, Fixed64.HalfPi, Vector2d.Right);
+
+        Assert.True(first.TryGetOffsetFrom(second, out Vector2d offset));
+        Assert.Equal(new Vector2d(1, -1), offset);
+        Assert.True(second.TryGetOffsetFrom(first, out Vector2d reverse));
+        Assert.Equal(-offset, reverse);
+    }
+
+    [Fact]
+    public void TryGetOffsetFrom_UnrotatedSharedOriginRoundsResidualAfterSubtraction()
+    {
+        // Half a raw unit rounds to zero alone, but one and a half rounds to two.
+        FixedPointAnchorTerm2d residual = FixedPointAnchorTerm2d.CreateRadialSupport(
+            new Vector2d(Fixed64.Half, Fixed64.Zero), Fixed64.MinIncrement, Vector2d.Zero);
+        FixedPointAnchor2d first = new(
+            Vector2d.One, Fixed64.Zero, Vector2d.Zero, Vector2d.Zero, residual);
+        FixedPointAnchor2d second = new(
+            Vector2d.One, Fixed64.Zero, new Vector2d(-Fixed64.MinIncrement, Fixed64.Zero));
+
+        Assert.True(first.TryGetOffsetFrom(second, out Vector2d offset));
+        Assert.Equal(new Vector2d(Fixed64.FromRaw(2L), Fixed64.Zero), offset);
+        Assert.True(second.TryGetOffsetFrom(first, out Vector2d reverse));
+        Assert.Equal(-offset, reverse);
+    }
+
+    [Fact]
     public void ExactOperations_ReturnFalseAtomicallyWhenFinalResultOverflows()
     {
         FixedPointAnchor2d first = new(

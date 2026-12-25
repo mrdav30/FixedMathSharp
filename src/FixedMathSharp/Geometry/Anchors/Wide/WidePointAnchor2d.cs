@@ -70,6 +70,20 @@ internal static class WidePointAnchor2d
         if (firstExactLocalTerm.IsZero
             && secondExactLocalTerm.IsZero)
         {
+            // A shared origin cancels before either world point is formed.
+            // Keep both local sums wide until their difference is known.
+            if (firstAngleInRadians == Fixed64.Zero
+                && secondAngleInRadians == Fixed64.Zero
+                && firstOrigin == secondOrigin)
+            {
+                return Vector2d.TrySubtractSums(
+                    firstLocalPoint,
+                    firstLocalDisplacement,
+                    secondLocalPoint,
+                    secondLocalDisplacement,
+                    out result);
+            }
+
             return WideVector2dTransform.TryGetRelativeOffset(
                 firstOrigin,
                 firstLocalPoint,
