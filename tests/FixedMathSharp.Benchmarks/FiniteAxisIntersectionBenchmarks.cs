@@ -45,6 +45,7 @@ public class FiniteAxisIntersectionBenchmarks
     private Fixed64 _axialExpansion;
     private Fixed64 _arbitraryRawRadius;
     private FixedSegment _roundedBoxQuery;
+    private FixedSegment _boxFaceQuery;
     private FixedBoundBox _roundedBox;
     private Fixed64 _roundedBoxExpansion;
     private Fixed64 _roundedBoxLength;
@@ -120,6 +121,9 @@ public class FiniteAxisIntersectionBenchmarks
         _boundedRay3D = new FixedRay(_query3D.Start, Vector3d.Right);
         _boundedRayMaximum = (Fixed64)4 * scale;
         _pointParameter = scale;
+        _boxFaceQuery = new FixedSegment(
+            new Vector3d(Fixed64.Zero, Fixed64.Zero, -doubleScale),
+            new Vector3d(scale * Fixed64.Quarter, Fixed64.Zero, Fixed64.Zero));
         _roundedBoxQuery = new FixedSegment(
             new Vector3d(doubleScale, scale * Fixed64.FromFraction(4, 5), Fixed64.Zero),
             new Vector3d(Fixed64.Zero, scale * Fixed64.FromFraction(4, 5), Fixed64.Zero));
@@ -161,7 +165,8 @@ public class FiniteAxisIntersectionBenchmarks
             || !RigidCylinder3DDistanceInterval()
             || !RigidCone3DDistanceInterval()
             || !FiniteCylinderDistanceInterval()
-            || !SweptSphereBoxFirstDistance())
+            || !SweptSphereBoxFirstDistance()
+            || !SweptSphereBoxFaceDistance())
         {
             throw new InvalidOperationException("Finite-axis benchmark scenarios must intersect their targets.");
         }
@@ -491,6 +496,14 @@ public class FiniteAxisIntersectionBenchmarks
             out _,
             out _,
             out _,
+            out _);
+
+    [Benchmark]
+    public bool SweptSphereBoxFaceDistance() =>
+        _boxFaceQuery.TryGetSweptSphereBoxIntersectionDistance(
+            _roundedBox,
+            _roundedBoxExpansion,
+            _roundedBoxLength,
             out _);
 
     [Benchmark]

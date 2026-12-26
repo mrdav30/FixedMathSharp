@@ -44,6 +44,64 @@ internal static partial class WideFiniteAxisIntersection
         Fixed64 segmentLength,
         out Fixed64 distance)
     {
+        // A linear chord stays inside a closed slab when both endpoints do.
+        // Two such coordinates leave only the third axis in the distance to
+        // the box. Use the unexpanded spans so edges and corners stay rounded.
+        bool insideX = StaysInside(query.Start.X, query.End.X, box.Min.X, box.Max.X);
+        bool insideY = StaysInside(query.Start.Y, query.End.Y, box.Min.Y, box.Max.Y);
+        if (insideX && insideY)
+            return TryGetFaceDistance(query.Start.Z, query.End.Z, box.Min.Z, box.Max.Z,
+                sphericalExpansion, segmentLength, out distance);
+
+        if (StaysInside(query.Start.Z, query.End.Z, box.Min.Z, box.Max.Z))
+        {
+            if (insideX)
+                return TryGetFaceDistance(query.Start.Y, query.End.Y, box.Min.Y, box.Max.Y,
+                    sphericalExpansion, segmentLength, out distance);
+            if (insideY)
+                return TryGetFaceDistance(query.Start.X, query.End.X, box.Min.X, box.Max.X,
+                    sphericalExpansion, segmentLength, out distance);
+        }
+
+        return TryGetRoundedBoxDistance(query, box, sphericalExpansion, segmentLength, out distance);
+    }
+
+    private static bool StaysInside(Fixed64 start, Fixed64 end, Fixed64 min, Fixed64 max) =>
+        start >= min && start <= max && end >= min && end <= max;
+
+    private static bool TryGetFaceDistance(
+        Fixed64 start, Fixed64 end, Fixed64 min, Fixed64 max,
+        Fixed64 radius, Fixed64 segmentLength, out Fixed64 distance)
+    {
+        distance = default;
+        bool fromBelow = start < min;
+        Signed192 separation = fromBelow
+            ? WideArithmetic.Difference(min, start)
+            : WideArithmetic.Difference(start, max);
+        Signed192 gap = WideArithmetic.SubtractSigned192(separation, Signed192.Raw(radius));
+        if (gap.Sign <= 0)
+            return true;
+
+        Signed192 travel = fromBelow
+            ? WideArithmetic.Difference(end, start)
+            : WideArithmetic.Difference(start, end);
+        if (WideArithmetic.SubtractSigned192(travel, gap).Sign < 0)
+            return false;
+
+        // 0 < gap <= travel <= 2^64 - 1 raw. The product uses at most 127
+        // bits and the once-rounded distance cannot exceed the supplied length.
+        distance = Fixed64.GetSignedRawRatio(
+            WideArithmetic.MultiplySigned192(gap, Signed192.Raw(segmentLength)), travel);
+        return true;
+    }
+
+    private static bool TryGetRoundedBoxDistance(
+        FixedSegment query,
+        FixedBoundBox box,
+        Fixed64 sphericalExpansion,
+        Fixed64 segmentLength,
+        out Fixed64 distance)
+    {
         distance = default;
         if (box.Intersects(new FixedBoundSphere(query.Start, sphericalExpansion)))
             return true;

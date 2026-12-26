@@ -24,6 +24,71 @@ public sealed class FixedSegmentRoundedBoxTests
         Assert.Equal(Fixed64.One, distance);
     }
 
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(3, 2)]
+    [InlineData(5, 2)]
+    public void RoundedBox_ObliqueFaceEntry_RoundsHalfOfAuthoredLengthToEven(long length, long expected)
+    {
+        // The center crosses both transverse spans while it closes the axial gap.
+        var query = new FixedSegment(
+            new Vector3d(Fixed64.Zero, -Fixed64.Half, Fixed64.Zero),
+            new Vector3d(Fixed64.One, Fixed64.Zero, Fixed64.One));
+        var box = FixedBoundBox.FromMinMax(Vector3d.Zero, Vector3d.One);
+
+        Assert.True(query.TryGetSweptSphereBoxIntersectionDistance(
+            box, Fixed64.Quarter, Fixed64.FromRaw(length), out Fixed64 distance));
+        Assert.Equal(Fixed64.FromRaw(expected), distance);
+    }
+
+    [Fact]
+    public void RoundedBox_FaceEntry_UsesFullUnsignedTravelAndGap()
+    {
+        var first = new Vector3d(Fixed64.Zero, Fixed64.Zero, Fixed64.MaxValue);
+        var last = new Vector3d(Fixed64.Zero, Fixed64.Zero, Fixed64.MinValue);
+        var query = new FixedSegment(first, last);
+        var box = FixedBoundBox.FromMinMax(last, last);
+
+        // Removing one raw unit from 2^64 - 1 reduces the distance by less than half a unit.
+        Assert.True(query.TryGetSweptSphereBoxIntersectionDistance(
+            box, Fixed64.FromRaw(1), Fixed64.MaxValue, out Fixed64 distance));
+        Assert.Equal(Fixed64.MaxValue, distance);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RoundedBox_FaceContact_IncludesBoundaryButRejectsOneRawBeyondEdge(bool upper)
+    {
+        var box = FixedBoundBox.FromMinMax(Vector3d.Zero, Vector3d.One);
+        var start = new Vector3d(Fixed64.Half, Fixed64.Half, -Fixed64.One);
+        var end = new Vector3d(upper ? Fixed64.One : Fixed64.Zero, Fixed64.Zero, -Fixed64.Half);
+        Assert.True(new FixedSegment(start, end).TryGetSweptSphereBoxIntersectionDistance(
+            box, Fixed64.Half, Fixed64.One, out Fixed64 distance));
+        Assert.Equal(Fixed64.One, distance);
+
+        end.X += Fixed64.FromRaw(upper ? 1 : -1);
+        Assert.False(new FixedSegment(start, end).TryGetSweptSphereBoxIntersectionDistance(
+            box, Fixed64.Half, Fixed64.One, out distance));
+        Assert.Equal(Fixed64.Zero, distance);
+    }
+
+    [Fact]
+    public void RoundedBox_OutwardTravel_RequiresInitialContact()
+    {
+        var box = FixedBoundBox.FromMinMax(Vector3d.Zero, Vector3d.One);
+        var end = new Vector3d(Fixed64.Two, Fixed64.Half, Fixed64.Half);
+        var start = new Vector3d(Fixed64.One + Fixed64.Half, Fixed64.Half, Fixed64.Half);
+        Assert.True(new FixedSegment(start, end).TryGetSweptSphereBoxIntersectionDistance(
+            box, Fixed64.Half, Fixed64.One, out Fixed64 distance));
+        Assert.Equal(Fixed64.Zero, distance);
+
+        start.X += Fixed64.FromRaw(1);
+        Assert.False(new FixedSegment(start, end).TryGetSweptSphereBoxIntersectionDistance(
+            box, Fixed64.Half, Fixed64.One, out distance));
+        Assert.Equal(Fixed64.Zero, distance);
+    }
+
     [Fact]
     public void RoundedBox_DiagonalEdgeSeparation_RejectsSharpExpansionHit()
     {
@@ -129,6 +194,22 @@ public sealed class FixedSegmentRoundedBoxTests
             out Fixed64 distance);
 
         Assert.False(hit);
+        Assert.Equal(Fixed64.Zero, distance);
+    }
+
+    [Theory]
+    [InlineData(0, -1, 1, 0)]
+    [InlineData(1, 2, 0, 1)]
+    public void RoundedBox_LeavingOneBoundaryWhileEnteringAnother_MissesRoundedEdge(
+        int startX, int endX, int startZ, int endZ)
+    {
+        // Z stays inside. The nearest center is half a unit outside both X
+        // and Y at the midpoint, beyond the half-unit spherical expansion.
+        var query = new FixedSegment(new Vector3d(startX, 2, startZ), new Vector3d(endX, 1, endZ));
+        var box = FixedBoundBox.FromMinMax(Vector3d.Zero, Vector3d.One);
+
+        Assert.False(query.TryGetSweptSphereBoxIntersectionDistance(
+            box, Fixed64.Half, Fixed64.One, out Fixed64 distance));
         Assert.Equal(Fixed64.Zero, distance);
     }
 

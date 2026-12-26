@@ -27,6 +27,38 @@ No active benchmark signals.
 
 ## Resolved
 
+### Swept sphere entry through an axis-aligned box face
+
+2026-12-26 · Gravitas GRV-Benchmark-059. All 640 cuboid tests in a
+512-shot spatial impact kept both transverse coordinates inside the
+original box spans for the whole segment. Solve that case as a single
+axial gap divided by directed travel. Multiply by the supplied physical
+length before rounding. Keep the general intervals for rounded edges
+and corners. The projected oriented-box path is unchanged.
+
+Compare `b2cf420` plus the face fixture with the same build and the
+shortcut. Windows x64, i7-9700K, SDK 10.0.405, .NET 10.0.16, Release,
+`DOTNET_TieredCompilation=0`, `UseLocalLsfStack=true`,
+`DisableTransitiveProjectReferences=true`, Chronicler `66e67060`.
+Run the [benchmark DLL](../benchmarking.md) with
+`all --filter '*FiniteAxisIntersectionBenchmarks.SweptSphereBox*' --warmupCount 4 --iterationCount 14 --iterationTime 160 --launchCount 1 --keepFiles`.
+Mean ns ± BenchmarkDotNet error, candidate launched first.
+
+| Path | Scale | Before | After |
+| --- | ---: | ---: | ---: |
+| Face | 1 | 1,765 ± 3.9 | 41.30 ± 0.15 |
+| Face | 100,000 | 2,019 ± 27.6 | 40.65 ± 0.03 |
+| Edge | 1 | 1,835 ± 2.3 | 1,836.84 ± 13.45 |
+| Edge | 100,000 | 2,020 ± 13.3 | 2,029.32 ± 14.36 |
+
+With HEAD first and ten iterations, face means went from 1,765 to
+41.48 ns and 1,977 to 40.79 ns. Edge means rose 0.7–0.8% in that
+comparison. The reverse run above did not resolve a difference on
+edges. All 16 measured children reported zero raw allocated bytes.
+Reopen if a workload dominated by edge or corner transitions shows a
+repeatable regression. The Gravitas game-scale plan records whole
+steps. Captures are under `artifacts/box-b933784d/` in that checkout.
+
 ### Unrotated planar anchor offsets
 
 2026-12-24 · Gravitas GRV-Benchmark-059. In a 1,024-shot planar impact, all
