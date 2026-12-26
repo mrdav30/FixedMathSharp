@@ -257,13 +257,18 @@ public partial struct Fixed64
         GetMagnitudeSquaredWords(leftX, leftY, leftZ, leftW, out ulong leftOverflow, out ulong leftHi, out ulong leftLo);
         GetMagnitudeSquaredWords(rightX, rightY, rightZ, rightW, out ulong rightOverflow, out ulong rightHi, out ulong rightLo);
 
-        if (leftOverflow != rightOverflow)
-            return leftOverflow < rightOverflow ? -1 : 1;
-        if (leftHi != rightHi)
-            return leftHi < rightHi ? -1 : 1;
-        if (leftLo != rightLo)
-            return leftLo < rightLo ? -1 : 1;
-        return 0;
+        return WideArithmetic.CompareUnsigned(leftOverflow, leftHi, leftLo, rightOverflow, rightHi, rightLo);
+    }
+
+    internal static int CompareMagnitudeSquared(
+        Fixed64 x, Fixed64 y, Fixed64 z, Fixed64 w, Fixed64 scalar, uint squareMultiplier)
+    {
+        // Four raw squares can reach 2^128. The scaled square is below 2^158.
+        // Both sides have 64 fractional bits, so no shift or rounding is needed.
+        GetMagnitudeSquaredWords(x, y, z, w, out ulong overflow, out ulong hi, out ulong lo);
+        ulong magnitude = AbsToUInt64(scalar.m_rawValue);
+        Signed192 limit = WideArithmetic.MultiplyUnsigned64(magnitude, magnitude, squareMultiplier);
+        return WideArithmetic.CompareUnsigned(overflow, hi, lo, limit.High, limit.Middle, limit.Low);
     }
 
     // Keep the four squares together inside the comparison without expanding every vector caller.

@@ -115,12 +115,7 @@ internal static partial class WideGeometry
         ulong x = unchecked((ulong)max.X.m_rawValue - (ulong)min.X.m_rawValue);
         ulong y = unchecked((ulong)max.Y.m_rawValue - (ulong)min.Y.m_rawValue);
         ulong z = unchecked((ulong)max.Z.m_rawValue - (ulong)min.Z.m_rawValue);
-        Fixed64.Multiply64To128(x, y, out ulong productHigh, out ulong productLow);
-        Fixed64.Multiply64To128(productLow, z, out ulong lowHigh, out ulong low);
-        Fixed64.Multiply64To128(productHigh, z, out ulong high, out ulong highLow);
-        return WideArithmetic.AddSigned192(
-            new Signed192(0UL, lowHigh, low),
-            new Signed192(high, highLow, 0UL));
+        return WideArithmetic.MultiplyUnsigned64(x, y, z);
     }
 
     /// <summary>

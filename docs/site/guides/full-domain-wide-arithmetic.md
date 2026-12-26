@@ -43,6 +43,23 @@ when `b` and `d` are positive, `FixedMath.CompareUnsignedProducts(a, d, c, b)`
 orders the fractions `a/b` and `c/d` exactly. A negative result places `a/b`
 first, even when either cross-product exceeds `ulong.MaxValue`.
 
+## Compare lengths without taking a square root
+
+Use `CompareMagnitudeSquared` on `Vector2d`, `Vector3d` or `Vector4d` to order
+two vectors by length. When your limit is a multiple of a squared value, pass
+that value and the unsigned multiplier separately.
+
+```csharp
+var offset = new Vector3d(200000, 100000, 100000);
+var radius = (Fixed64)100000;
+bool fits = Vector3d.CompareMagnitudeSquared(offset, radius, 6) <= 0;
+```
+
+Here the comparison returns zero. The squared length equals `6 × radius²`
+exactly, even though neither side fits in `Fixed64`. The multiplier applies
+**after** squaring. A negative result means the vector is inside the limit and a
+positive result means it is outside.
+
 ## Pick the contract you mean
 
 | API shape                        | What happens                                                                              | Use it when...                                           |

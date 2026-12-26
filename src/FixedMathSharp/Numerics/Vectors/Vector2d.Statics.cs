@@ -485,6 +485,18 @@ public partial struct Vector2d
         WideGeometry.TryGetDistance(start, end, out distance);
 
     /// <summary>
+    /// Compares the squared magnitude of <paramref name="value"/> with
+    /// <c>scalar² × squareMultiplier</c> without rounding or saturation.
+    /// </summary>
+    /// <param name="value">The vector to measure.</param>
+    /// <param name="scalar">The value to square. Its sign does not affect the comparison.</param>
+    /// <param name="squareMultiplier">The nonnegative factor applied after squaring.</param>
+    /// <returns>Negative below the limit, zero at equality, positive above it.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int CompareMagnitudeSquared(Vector2d value, Fixed64 scalar, uint squareMultiplier) =>
+        Fixed64.CompareMagnitudeSquared(value.X, value.Y, Fixed64.Zero, Fixed64.Zero, scalar, squareMultiplier);
+
+    /// <summary>
     /// Compares the exact squared magnitudes of two vectors without fixed-point saturation.
     /// </summary>
     /// <returns>A negative value when <paramref name="left"/> is shorter, zero when the

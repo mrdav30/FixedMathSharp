@@ -15,6 +15,18 @@ namespace FixedMathSharp;
 /// </summary>
 internal static partial class WideArithmetic
 {
+    /// <summary>Returns all 192 bits of an unsigned three-factor product.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Signed192 MultiplyUnsigned64(ulong x, ulong y, ulong z)
+    {
+        Fixed64.Multiply64To128(x, y, out ulong productHigh, out ulong productLow);
+        Fixed64.Multiply64To128(productLow, z, out ulong lowHigh, out ulong low);
+        Fixed64.Multiply64To128(productHigh, z, out ulong high, out ulong highLow);
+        return AddSigned192(
+            new Signed192(0UL, lowHigh, low),
+            new Signed192(high, highLow, 0UL));
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static int CompareUnsigned(
         ulong leftHigh,

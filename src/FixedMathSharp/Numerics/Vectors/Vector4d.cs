@@ -758,6 +758,18 @@ public partial struct Vector4d : IEquatable<Vector4d>, IComparable<Vector4d>, IE
     }
 
     /// <summary>
+    /// Compares the squared magnitude of <paramref name="value"/> with
+    /// <c>scalar² × squareMultiplier</c> without rounding or saturation.
+    /// </summary>
+    /// <param name="value">The vector to measure.</param>
+    /// <param name="scalar">The value to square. Its sign does not affect the comparison.</param>
+    /// <param name="squareMultiplier">The nonnegative factor applied after squaring.</param>
+    /// <returns>Negative below the limit, zero at equality, positive above it.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int CompareMagnitudeSquared(Vector4d value, Fixed64 scalar, uint squareMultiplier) =>
+        Fixed64.CompareMagnitudeSquared(value.X, value.Y, value.Z, value.W, scalar, squareMultiplier);
+
+    /// <summary>
     /// Compares the exact squared magnitudes of two vectors without fixed-point saturation.
     /// </summary>
     /// <returns>A negative value when <paramref name="left"/> is shorter, zero when the

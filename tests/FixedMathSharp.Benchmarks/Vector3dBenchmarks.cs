@@ -309,6 +309,16 @@ public class Vector3dBenchmarks
     }
 
     [Benchmark]
+    public int CompareMagnitudeSquaredToScaledLimit()
+    {
+        int accumulator = 0;
+        for (int i = 0; i < _left.Length; i++)
+            accumulator += Vector3d.CompareMagnitudeSquared(_left[i], _right[i].X, 6);
+
+        return accumulator;
+    }
+
+    [Benchmark]
     public Fixed64 Magnitude()
     {
         Fixed64 accumulator = Fixed64.Zero;
