@@ -44,6 +44,21 @@ public sealed class FixedBoundBoxRelativeRotationTests
     }
 
     [Fact]
+    public void RelativeBounds_SameObliqueFramePreservesRawEndpointsAtScalarLimits()
+    {
+        var origin = new Vector3d(Fixed64.MaxValue, Fixed64.MinValue, Fixed64.MaxValue);
+        var orientation = FixedQuaternion.FromEulerAnglesInDegrees((Fixed64)23, (Fixed64)41, (Fixed64)(-29));
+        var first = new Vector3d(Fixed64.MaxValue, Fixed64.FromRaw(-3), Fixed64.FromRaw(5));
+        var second = new Vector3d(Fixed64.MinValue, Fixed64.FromRaw(7), Fixed64.FromRaw(-11));
+
+        FixedBoundBox bounds = FixedBoundBox.FromRelativeRotatedBoundsClippedToDomain(
+            origin, orientation, first, second, origin, orientation);
+
+        Assert.Equal(Vector3d.Min(first, second), bounds.Min);
+        Assert.Equal(Vector3d.Max(first, second), bounds.Max);
+    }
+
+    [Fact]
     public void RelativeBounds_IdentityFramesRebaseWorldBoundsIntoTargetOrigin()
     {
         FixedBoundBox bounds =

@@ -18,6 +18,7 @@ public class BoundsBenchmarks
     private readonly FixedBoundBox _unitBox = FixedBoundBox.FromMinMax(Vector3d.Zero, Vector3d.One);
     private readonly FixedBoundCircle[] _circles = CreateCircles();
     private readonly FixedOrientedBox[] _orientedBoxes = CreateOrientedBoxes();
+    private readonly FixedOrientedBox[] _alignedBoxes = CreateOrientedBoxes(aligned: true);
     private readonly FixedSegment2d[] _segments2d = CreateSegments2d();
     private readonly FixedSegment[] _segments3d = CreateSegments3d();
     private readonly FixedTriangle2d[] _triangles2d = CreateTriangles2d();
@@ -589,12 +590,31 @@ public class BoundsBenchmarks
     }
 
     [SampledBenchmark]
-    public Fixed64 OrientedBoxBounds()
+    public Fixed64 OrientedBoxBounds() => SumBounds(_orientedBoxes);
+
+    [SampledBenchmark]
+    public Fixed64 AlignedBoxBounds() => SumBounds(_alignedBoxes);
+
+    private static Fixed64 SumBounds(FixedOrientedBox[] boxes)
     {
         Fixed64 accumulator = Fixed64.Zero;
-        for (int i = 0; i < _orientedBoxes.Length; i++)
+        for (int i = 0; i < boxes.Length; i++)
         {
-            FixedBoundBox bounds = _orientedBoxes[i].GetBoundsClippedToDomain();
+            FixedBoundBox bounds = boxes[i].GetBoundsClippedToDomain();
+            accumulator += bounds.Min.X + bounds.Max.Z;
+        }
+
+        return accumulator;
+    }
+
+    [SampledBenchmark]
+    public Fixed64 SameFrameBoxBounds()
+    {
+        Fixed64 accumulator = Fixed64.Zero;
+        foreach (FixedOrientedBox box in _orientedBoxes)
+        {
+            FixedBoundBox bounds = FixedBoundBox.FromRelativeRotatedBoundsClippedToDomain(
+                box.Center, box.Orientation, -box.HalfExtents, box.HalfExtents, box.Center, box.Orientation);
             accumulator += bounds.Min.X + bounds.Max.Z;
         }
 
@@ -1029,7 +1049,7 @@ public class BoundsBenchmarks
         return circles;
     }
 
-    private static FixedOrientedBox[] CreateOrientedBoxes()
+    private static FixedOrientedBox[] CreateOrientedBoxes(bool aligned = false)
     {
         var boxes = new FixedOrientedBox[BenchmarkFixtures.SampleCount];
         for (int i = 0; i < boxes.Length; i++)
@@ -1043,7 +1063,7 @@ public class BoundsBenchmarks
                 Fixed64.One + Fixed64.FromFraction(i % 5, 8),
                 Fixed64.One + Fixed64.FromFraction(i % 7, 8),
                 Fixed64.One + Fixed64.FromFraction(i % 3, 8));
-            boxes[i] = new FixedOrientedBox(center, orientation, halfExtents);
+            boxes[i] = new FixedOrientedBox(center, aligned ? FixedQuaternion.Identity : orientation, halfExtents);
         }
 
         return boxes;

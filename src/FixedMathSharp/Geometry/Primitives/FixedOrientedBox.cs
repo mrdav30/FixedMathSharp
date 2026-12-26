@@ -157,6 +157,11 @@ public readonly struct FixedOrientedBox : IEquatable<FixedOrientedBox>
     public FixedBoundBox GetBoundsClippedToDomain()
     {
         EnsureValid();
+        // A zero vector part gives the identity basis for either quaternion sign.
+        // The half-extents are already exact in world axes.
+        if (Orientation.X == Fixed64.Zero && Orientation.Y == Fixed64.Zero && Orientation.Z == Fixed64.Zero)
+            return FixedBoundBox.FromCenterAndScopeClippedToDomain(Center, HalfExtents);
+
         return WideOrientedBox.GetBoundsClippedToDomain(
             Center,
             Orientation,

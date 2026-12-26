@@ -27,6 +27,36 @@ No active benchmark signals.
 
 ## Resolved
 
+### Box bounds in aligned and identical frames
+
+2026-12-26 · Gravitas GRV-Benchmark-059. The 128 moving-target tests in a
+512-shot impact spent more time preparing and restoring box poses than sweeping
+them. After validation, a quaternion with a zero vector part leaves half-extents
+in world axes. Clip each endpoint in the same way as an axis-aligned box. Equal
+source and target frames cancel exactly even for oblique orientations at the
+coordinate limits. Sort the local corners directly. Keep the wide projection for
+other frames.
+
+On Windows x64 i7-9700K, SDK 10.0.405, runtime 10.0.16, Release,
+`UseLocalLsfStack=true`, Chronicler `66e67060`, tiering off, run
+`dotnet tests/FixedMathSharp.Benchmarks/bin/Release/net10.0/FixedMathSharp.Benchmarks.dll all -j Short --filter "*BoundsBenchmarks.OrientedBoxBounds" "*BoundsBenchmarks.AlignedBoxBounds"`.
+Measure the same-frame row separately with
+`--filter "*BoundsBenchmarks.SameFrameBoxBounds"`. Set `BuildInParallel=false`
+for the generated build. Compare `736ae411` plus the corresponding fixtures
+first. Means ± BenchmarkDotNet error in ns, three measured iterations per child,
+zero raw allocated bytes.
+
+| Bounds          |         Baseline |          Updated |
+| --------------- | ---------------: | ---------------: |
+| Aligned         |    933.6 ± 36.27 |    9.648 ± 0.020 |
+| Same frame      |     4,078 ± 95.7 |     33.10 ± 1.80 |
+| Rotated control | 1,835.8 ± 110.92 | 1,834.1 ± 101.76 |
+
+The rotated control shows no resolved change. Reopen if projection between
+distinct frames dominates a measured workload. The Gravitas game-scale plan
+records tick costs. Captures are in that checkout under
+`artifacts/impact-6f1374de/math-*.log`.
+
 ### Swept sphere entry through an axis-aligned box face
 
 2026-12-26 · Gravitas GRV-Benchmark-059. All 640 cuboid tests in a

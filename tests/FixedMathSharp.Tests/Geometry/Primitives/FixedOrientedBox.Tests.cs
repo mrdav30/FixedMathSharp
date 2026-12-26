@@ -222,6 +222,27 @@ public sealed class FixedOrientedBoxTests
     }
 
     [Fact]
+    public void Bounds_ClipAlignedExtentsAndRetainSingleRawUnitRotations()
+    {
+        var center = new Vector3d(Fixed64.MaxValue, Fixed64.MinValue, Fixed64.FromRaw(7));
+        var extents = new Vector3d(Fixed64.FromRaw(3), Fixed64.MaxValue, Fixed64.FromRaw(5));
+        Fixed64 tiny = Fixed64.FromRaw(1);
+        Fixed64 zero = Fixed64.Zero;
+        foreach (FixedQuaternion orientation in new[]
+        {
+            FixedQuaternion.Identity,
+            new FixedQuaternion(zero, zero, zero, -Fixed64.One),
+            new FixedQuaternion(tiny, zero, zero, Fixed64.One),
+            new FixedQuaternion(zero, tiny, zero, Fixed64.One),
+            new FixedQuaternion(zero, zero, tiny, Fixed64.One)
+        })
+        {
+            var box = new FixedOrientedBox(center, orientation, extents);
+            Assert.Equal(GetExpectedBounds(box), box.GetBoundsClippedToDomain());
+        }
+    }
+
+    [Fact]
     public void Bounds_ClipOnlyFinalMirroredScalarFacesAndRoundLeastOutward()
     {
         FixedQuaternion orientation = FixedQuaternion.FromEulerAnglesInDegrees(

@@ -301,6 +301,10 @@ public partial struct FixedBoundBox : IEquatable<FixedBoundBox>
                 nameof(targetRotation));
         }
 
+        // Equal frames cancel exactly, including at the coordinate limits.
+        if (sourceOrigin == targetOrigin && sourceRotation == targetRotation)
+            return FromMinMax(sourceLocalMin, sourceLocalMax);
+
         return WideOrientedBox.GetRelativeRotatedBoundsClippedToDomain(
             sourceOrigin,
             sourceRotation,
