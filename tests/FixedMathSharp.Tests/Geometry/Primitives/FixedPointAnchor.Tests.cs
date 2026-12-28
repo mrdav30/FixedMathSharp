@@ -284,6 +284,27 @@ public sealed class FixedPointAnchorTests
     }
 
     [Fact]
+    public void TryGetOffsetFrom_ZeroLocalPointRotationPreservesRoundedMinimum()
+    {
+        var expected = new Vector3d(Fixed64.MinValue, Fixed64.MinIncrement, Fixed64.Zero);
+        var rotation = new FixedQuaternion(Fixed64.Zero, Fixed64.Zero, Fixed64.FromRaw(5), Fixed64.One);
+        var anchor = new FixedPointAnchor(new Vector3d(Fixed64.MinValue, Fixed64.Zero, Fixed64.Zero),
+            rotation, new Vector3d(Fixed64.Zero, Fixed64.MinIncrement, Fixed64.Zero));
+        var otherRotation = new FixedQuaternion(Fixed64.FromRaw(92681), Fixed64.FromRaw(34),
+            Fixed64.FromRaw(407), Fixed64.FromRaw(4294967295));
+
+        // Both frames place their local zero at the world origin.
+        foreach (var frame in new[] { FixedQuaternion.Identity, otherRotation })
+        {
+            var origin = new FixedPointAnchor(Vector3d.Zero, frame, Vector3d.Zero);
+            Assert.True(anchor.TryGetOffsetFrom(origin, out var offset));
+            Assert.Equal(expected, offset);
+            Assert.False(origin.TryGetOffsetFrom(anchor, out var reversed));
+            Assert.Equal(Vector3d.Zero, reversed);
+        }
+    }
+
+    [Fact]
     public void TryGetOffsetFrom_FusesBothRigidFramesAcrossScalarFaces()
     {
         FixedPointAnchor first = new(

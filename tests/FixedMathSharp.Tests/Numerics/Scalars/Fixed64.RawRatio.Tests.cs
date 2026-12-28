@@ -5,6 +5,35 @@ namespace FixedMathSharp.Tests;
 
 public sealed class Fixed64RawRatioTests
 {
+    [Theory]
+    [InlineData(-1, 0, true)]
+    [InlineData(0, 0, true)]
+    [InlineData(0, 1, false)]
+    [InlineData(1, 0, false)]
+    public void NegativeLimit_ShouldRoundBeforeCheckingRange(int delta, long parityOffset, bool fits)
+    {
+        // D = 2^66 - 2. At the tie, N = (2^63 + 1/2) D = 2^129 + 2^64 - 1.
+        ulong[] denominator = { ulong.MaxValue - 1, 3 };
+        ulong[] numerator = { unchecked((ulong)(delta - 1)), delta > 0 ? 1UL : 0UL, 2 };
+
+        Assert.Equal(fits, Fixed64.TryGetSignedRawRatio(numerator, denominator, true, out var result, parityOffset));
+        Assert.Equal(fits ? Fixed64.MinValue : Fixed64.Zero, result);
+        Assert.False(Fixed64.TryGetSignedRawRatio(numerator, denominator, false, out var positive));
+        Assert.Equal(Fixed64.Zero, positive);
+    }
+
+    [Fact]
+    public void NegativeLimit_ShouldRejectAnActualQuotientBitBeyondTheWord()
+    {
+        // Reject 2^64 before dividing by either a single-word or a multi-word divisor.
+        Assert.False(Fixed64.TryGetSignedRawRatio(new ulong[] { 0, 1 }, new ulong[] { 1 }, true, out var result));
+        Assert.Equal(Fixed64.Zero, result);
+        Assert.False(Fixed64.TryGetSignedRawRatio(new ulong[] { 0, 1, 1 }, new ulong[] { 1, 1 }, true, out result));
+        Assert.Equal(Fixed64.Zero, result);
+        Assert.False(Fixed64.TryGetSignedRawRatio(new ulong[] { 0, 2 }, new ulong[] { 1 }, true, out result));
+        Assert.Equal(Fixed64.Zero, result);
+    }
+
     [Fact]
     public void ThreeWordRawRatio_ShouldMatchExactIntegerRoundingAcrossItsSignedDomain()
     {

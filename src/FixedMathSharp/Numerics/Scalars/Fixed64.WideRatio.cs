@@ -1104,10 +1104,19 @@ public partial struct Fixed64
         Span<ulong> activeDenominator = denominatorMagnitude[..activeLength];
         int quotientBit = GetMagnitudeBitLength(remainder[..remainderLength])
             - GetMagnitudeBitLength(denominatorMagnitude[..denominatorLength]);
-        if (quotientBit > 63)
+        if (quotientBit >= 64)
         {
-            result = default;
-            return false;
+            // The bit-length difference can overestimate the leading quotient bit by one.
+            // At 64 only a negative result can fit. Compare N >> 64 with D before
+            // dividing so bit 64 can never wrap to bit zero in the ulong quotient.
+            if (!negative || quotientBit > 64 || WideArithmetic.CompareMagnitudeEqualLength(
+                    remainder[1..remainderLength], denominatorMagnitude[..denominatorLength]) >= 0)
+            {
+                result = default;
+                return false;
+            }
+
+            quotientBit = 63;
         }
 
         if (denominatorLength == 1)

@@ -22,34 +22,7 @@ active plans. File measured performance and allocation signals in the
 
 **Next issue ID:** `FMS-Issue-049`
 
-<a id="fms-issue-048"></a>
-
-### FMS-Issue-048 — A representable anchor offset can fail at the negative limit
-
-**2026-12-27 · Medium · Open.** Reproduced on `520905f9`, Windows x64, .NET 10
-Release, while tracing Gravitas GRV-Benchmark-055. The public
-`FixedPointAnchor.TryGetOffsetFrom` contract accepts representable final rounded
-coordinates. Rotating a frame whose local point is zero can change success for
-the very same geometric offset.
-
-Use `Fixed64.FromRaw` for every component below. Quaternions are in X, Y, Z, W
-order. Both rotations pass `IsNormalized()`.
-
-| Anchor | Origin                  | Rotation                       | Local point |
-| ------ | ----------------------- | ------------------------------ | ----------- |
-| A      | `(long.MinValue, 0, 0)` | `(0, 0, 5, 4294967296)`        | `(0, 1, 0)` |
-| B      | `(0, 0, 0)`             | `(92681, 34, 407, 4294967295)` | `(0, 0, 0)` |
-
-`A.TryGetOffsetFrom(B, out var offset)` returns false with a zero result. It
-should return true with raw `(long.MinValue, 1, 0)`, as it does with B's
-rotation replaced by identity. A's rotation subtracts only
-`10 × 2^32 / (2^64 + 25)` of a raw unit from X.
-
-**Next check.** Add both cases to the point anchor tests. Inspect the
-`quotientBit > 63` rejection in `Fixed64.TryGetSignedRawRatioCore`. The product
-of squared rotation norms is `2^128 − 625`, so the bit lengths differ by 64 even
-though the rounded negative quotient fits. Check both sides of the half-unit tie
-and preserve genuine overflow rejection.
+No open issues.
 
 <a id="resolved-issues"></a>
 
@@ -67,6 +40,7 @@ Dates and linked evidence reflect each investigation at closure.
 
 | Issue                                                                                                      | Resolved/closed | Outcome                                                                                                                                                                                                   | Evidence                                                                                             |
 | ---------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| FMS-Issue-048                                                                                              | 2026-12-28      | Fixed the rejection of representable anchor offsets at the negative limit in the shared raw ratio divider.                                                                                                | [Resolution](#fms-issue-048)                                                                         |
 | FMS-Issue-047                                                                                              | 2026-12-14      | Release archives use verified package builds and stage both profiles before copying ZIPs.                                                                                                                 | [Resolution](#fms-issue-047-resolution)                                                              |
 | FMS-Issue-046                                                                                              | 2026-12-14      | Strict convexity now requires a single traversal of the boundary in either direction.                                                                                                                     | [Resolution](#fms-issue-046-resolution)                                                              |
 | FMS-Issue-045                                                                                              | 2026-11-22      | Aligned raw finite-witness rejection in Debug with Release, preserved the validated whole-hull assertion, and removed repeated box-topology allocation.                                                   | [Resolution](#fms-issue-045-resolution)                                                              |
@@ -119,6 +93,70 @@ Dates and linked evidence reflect each investigation at closure.
 advances the counter from 032 to 033, but no committed numbered entry or
 verified identity survives. Keep this slot reserved; do not infer a fix or
 assign it to an unrelated closed diagnostic.
+
+<a id="fms-issue-048"></a>
+
+### FMS-Issue-048 resolution
+
+**Medium · Fixed locally 2026-12-28.** Reported 2026-12-27 on `520905f9`,
+Windows x64, .NET 10 Release, while tracing Gravitas GRV-Benchmark-055. The
+public `FixedPointAnchor.TryGetOffsetFrom` contract accepts representable final
+rounded coordinates. Rotating a frame whose local point was zero changed whether
+the very same geometric offset succeeded.
+
+Use `Fixed64.FromRaw` for every component below. Quaternions are in X, Y, Z, W
+order. Both rotations pass `IsNormalized()`.
+
+| Anchor | Origin                  | Rotation                       | Local point |
+| ------ | ----------------------- | ------------------------------ | ----------- |
+| A      | `(long.MinValue, 0, 0)` | `(0, 0, 5, 4294967296)`        | `(0, 1, 0)` |
+| B      | `(0, 0, 0)`             | `(92681, 34, 407, 4294967295)` | `(0, 0, 0)` |
+
+`A.TryGetOffsetFrom(B, out var offset)` returned false with a zero result. It
+should return true with raw `(long.MinValue, 1, 0)`, as it does with B's
+rotation replaced by identity. A's rotation subtracts only
+`10 × 2^32 / (2^64 + 25)` of a raw unit from X.
+
+**Cause and fix.** The squared rotation norms multiply to `2^128 − 625`. The
+numerator is 64 bits longer than the denominator, yet the quotient fits after
+rounding. The bit-length difference can overestimate the leading quotient bit by
+one. At a gap of 64, only a negative result can fit.
+`Fixed64.TryGetSignedRawRatioCore` compares the numerator shifted right by one
+word with the denominator. If the former is smaller, division starts at bit 63.
+The existing rounding step accounts for the translated origin's parity at a tie
+and checks the signed range after rounding.
+
+On `b0bc6db5` with the workflow pin, the
+[anchor regression](../../tests/FixedMathSharp.Tests/Geometry/Primitives/FixedPointAnchor.Tests.cs)
+and the
+[raw ratios](../../tests/FixedMathSharp.Tests/Numerics/Scalars/Fixed64.RawRatio.Tests.cs)
+just below and at the even tie failed. Both rotations now yield the same offset.
+The reversed offset, the odd translated tie, a value just beyond the tie and
+true quotient overflow still fail with a zero result. Recheck these cases when
+changing division width, rounding or frame conversion.
+
+A separate exact-integer check varied the divisor width from 1 to 832 bits,
+tested both signs and origin parities, and repeated each ratio with a common
+64-bit shift. For each magnitude, divide with `BigInteger.DivRem`, compare twice
+the remainder with the divisor and round a tie to an even translated coordinate.
+Apply the sign and check the signed range last. The baseline disagreed on 322 of
+39,480 inputs. Both `net10.0` and `netstandard2.1` matched every result.
+
+**Verification.** Windows x64 passed 7,753 Release and 7,731 ReleaseLean core
+tests, plus 49 Chronicler tests in each profile. Gravitas `9d0098dd` with this
+source change passed 10,262 and 10,123 tests respectively. Both suites reported
+full line, branch and executable method coverage. Linux x64 under WSL passed 195
+focused math tests per profile and repeated the exact-integer check. All 14
+Gravitas replay fixtures agreed across both profiles on Windows and Linux x64.
+
+Six alternating Windows Release process pairs with tiering disabled ran the
+existing anchor and raw ratio workloads. Median warm scaled and projected offset
+times went from 3.151 to 3.135 µs and 1.976 to 1.966 µs. Single-word, multiword
+and rejected positive ratios went from 38.62 to 38.93 ns, 55.89 to 54.48 ns and
+24.00 to 24.47 ns. The small increases varied in sign across pairs. All five
+workloads allocated zero warm managed bytes. These controls cover existing
+paths. The corrected negative limit now completes division and rounding where
+the old code returned early.
 
 ### FMS-Issue-047 resolution
 
