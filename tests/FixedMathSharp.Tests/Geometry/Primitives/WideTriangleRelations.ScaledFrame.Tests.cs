@@ -490,6 +490,25 @@ public sealed class WideTriangleRelationsScaledFrameTests
             (Fixed64)4, Fixed64.Half, out _));
     }
 
+    [Theory]
+    [InlineData(1, 1, 0)] // Face interior.
+    [InlineData(-1, 1, 1)] // Edge interior.
+    [InlineData(-3, -4, 5)] // Vertex only.
+    public void SphereSweep_ShouldIncludeLastRepresentableDistance(int y, int z, int radius)
+    {
+        var triangle = new FixedTriangle(Vector3d.Zero, Vector3d.Up * 4, Vector3d.Forward * 4);
+        var frame = Scaled(Fixed64.One);
+        var end = new Vector3d(0, y, z);
+        var start = end + Vector3d.Left * Fixed64.MaxValue;
+
+        Assert.True(WideTriangleRelations.TryGetSweptSphereDistance(triangle, frame,
+            new FixedSegment(start, end), Fixed64.MaxValue, (Fixed64)radius, out var distance));
+        Assert.Equal(Fixed64.MaxValue, distance);
+        Assert.False(WideTriangleRelations.TryGetSweptSphereDistance(triangle, frame,
+            new FixedSegment(start, end + Vector3d.Left * Fixed64.MinIncrement),
+            Fixed64.MaxValue - Fixed64.MinIncrement, (Fixed64)radius, out _));
+    }
+
     [Fact]
     public void NonlatticeSphereSweep_ShouldRejectAContactBeyondTheExactClosedChord()
     {

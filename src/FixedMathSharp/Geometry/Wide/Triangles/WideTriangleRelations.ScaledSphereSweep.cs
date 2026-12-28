@@ -43,9 +43,12 @@ internal static partial class WideTriangleRelations
             WideDirection3d point = points[vertex];
             WideDirection3d edge = feature is >= 3 and < 6 ? Difference(points[(vertex + 1) % 3], point) : default;
             if (feature == 6 && normal.IsZero || feature is >= 3 and < 6 && edge.IsZero) continue;
-            if (TryGetScaledSphereFeatureRoot(triangle, frame, points, velocity, normal, point, edge,
-                radiusSquare, feature, length, out Fixed64 candidate) && candidate < distance)
-            { distance = candidate; found = true; }
+            if (!TryGetScaledSphereFeatureRoot(triangle, frame, points, velocity, normal, point, edge,
+                radiusSquare, feature, length, out Fixed64 candidate)) continue;
+
+            // The closed chord can end at MaxValue, so presence is independent of the minimum.
+            found = true;
+            distance = FixedMath.Min(distance, candidate);
         }
         return found;
     }
@@ -129,7 +132,8 @@ internal static partial class WideTriangleRelations
             }
             ContactQuadratic.Scale(numerator, Signed576.ExtendValue(Signed192.Raw(length)), parameterWork);
             Fixed64 candidate = ContactQuadratic.RoundRatio(parameterWork, divisor, root, 0, length.m_rawValue);
-            if (candidate < distance) { distance = candidate; found = true; }
+            found = true;
+            distance = FixedMath.Min(distance, candidate);
         }
         return found;
     }

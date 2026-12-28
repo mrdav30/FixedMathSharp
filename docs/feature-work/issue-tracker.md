@@ -20,9 +20,36 @@ active plans. File measured performance and allocation signals in the
 
 ## Active queue
 
-**Next issue ID:** `FMS-Issue-048`
+**Next issue ID:** `FMS-Issue-049`
 
-No active issues.
+<a id="fms-issue-048"></a>
+
+### FMS-Issue-048 — A representable anchor offset can fail at the negative limit
+
+**2026-12-27 · Medium · Open.** Reproduced on `520905f9`, Windows x64, .NET 10
+Release, while tracing Gravitas GRV-Benchmark-055. The public
+`FixedPointAnchor.TryGetOffsetFrom` contract accepts representable final rounded
+coordinates. Rotating a frame whose local point is zero can change success for
+the very same geometric offset.
+
+Use `Fixed64.FromRaw` for every component below. Quaternions are in X, Y, Z, W
+order. Both rotations pass `IsNormalized()`.
+
+| Anchor | Origin                  | Rotation                       | Local point |
+| ------ | ----------------------- | ------------------------------ | ----------- |
+| A      | `(long.MinValue, 0, 0)` | `(0, 0, 5, 4294967296)`        | `(0, 1, 0)` |
+| B      | `(0, 0, 0)`             | `(92681, 34, 407, 4294967295)` | `(0, 0, 0)` |
+
+`A.TryGetOffsetFrom(B, out var offset)` returns false with a zero result. It
+should return true with raw `(long.MinValue, 1, 0)`, as it does with B's
+rotation replaced by identity. A's rotation subtracts only
+`10 × 2^32 / (2^64 + 25)` of a raw unit from X.
+
+**Next check.** Add both cases to the point anchor tests. Inspect the
+`quotientBit > 63` rejection in `Fixed64.TryGetSignedRawRatioCore`. The product
+of squared rotation norms is `2^128 − 625`, so the bit lengths differ by 64 even
+though the rounded negative quotient fits. Check both sides of the half-unit tie
+and preserve genuine overflow rejection.
 
 <a id="resolved-issues"></a>
 
