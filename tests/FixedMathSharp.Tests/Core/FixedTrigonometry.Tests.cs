@@ -249,6 +249,25 @@ public class FixedTrigonometryTests
         }
     }
 
+    [Theory]
+    [InlineData(3L, 113_511L)] // Below the fixed-point rounding threshold.
+    [InlineData(2_147_483_647L, 3_037_000_499L)]
+    [InlineData(2_147_483_648L, 3_037_000_500L)]
+    [InlineData(2_147_483_649L, 3_037_000_500L)]
+    [InlineData(4_294_967_295L, 4_294_967_295L)]
+    [InlineData(4_294_967_296L, 4_294_967_296L)]
+    [InlineData(4_295_098_368L, 4_295_032_831L)] // One below 65537 squared.
+    [InlineData(17_179_869_187L, 8_589_934_592L)] // Exactly on the rounding threshold.
+    [InlineData(17_179_869_188L, 8_589_934_593L)]
+    [InlineData(4_611_686_022_722_355_199L, 140_737_488_420_864L)]
+    [InlineData(4_611_686_022_722_355_200L, 140_737_488_420_864L)]
+    [InlineData(5_290_000_004_295_285_798L, 150_732_800_061_194L)] // Large remainder affects the last bit.
+    [InlineData(long.MaxValue, 199_032_864_766_430L)]
+    public void Sqrt_RawBoundaries_PreserveExactRounding(long raw, long expected)
+    {
+        Assert.Equal(Fixed64.FromRaw(expected), FixedMath.Sqrt(Fixed64.FromRaw(raw)));
+    }
+
     [Fact]
     public void Sqrt_LargeRawValue_UsesLargeRemainderPath()
     {

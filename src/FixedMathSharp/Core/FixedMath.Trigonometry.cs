@@ -390,53 +390,72 @@ public static partial class FixedMath
         if (num == 0UL)
             return Fixed64.Zero;
 
-        ulong result = 0UL;
-        ulong bit = 1UL << (FloorLog2(num) & ~1);
+        // Keep the radicand below 2^63 so even the first estimate can be
+        // squared in a ulong. Below one half we can scale it in full.
+        bool extend = num > int.MaxValue;
+        ulong value = extend ? num : num << SHIFT_AMOUNT_I;
 
-        // Perform the square root calculation using bitwise shifts
-        for (int i = 0; i < 2; ++i)
+        // Take the first Newton step from a nearby power of two so the
+        // division is a shift. The average is at least the floor root and
+        // less than 1.5 times the starting power, which is at most 2^31.
+        int shift = (FloorLog2(value) + 1) >> 1;
+        ulong root = ((1UL << shift) + (value >> shift)) >> 1;
+
+        // Estimates decrease to the floor root. Testing the square avoids
+        // one final division and stops before a possible two-value cycle.
+        while (root * root > value)
+            root = (root + value / root) >> 1;
+
+        ulong remainder = value - root * root;
+        if (extend)
+            ExtendSquareRoot(ref root, ref remainder);
+
+        // Preserve the fixed-point rounding threshold, including ties.
+        if (remainder > root + (root >> 1))
+            ++root;
+
+        return Fixed64.FromRaw((long)root);
+    }
+
+    /// <summary>
+    /// Recovers the low 16 root bits without forming a 96-bit radicand.
+    /// The incoming floor root exceeds 2^15 and its remainder is at most twice the root.
+    /// </summary>
+    private static void ExtendSquareRoot(ref ulong root, ref ulong remainder)
+    {
+        const int halfShift = SHIFT_AMOUNT_I / 2;
+        if (remainder == 0)
         {
-            // Calculate the top bits of the square root result
-            while (bit != 0)
-            {
-                if (num >= result + bit)
-                {
-                    num -= result + bit;
-                    result = (result >> 1) + bit;
-                }
-                else
-                {
-                    result >>= 1;
-                }
-
-                bit >>= 2;
-            }
-
-            if (i == 0)
-            {
-                // Process it again to get the remaining bits
-                if (num > ((1UL << SHIFT_AMOUNT_I) - 1))
-                {
-                    // Handle large remainders by adjusting the result
-                    num -= result;
-                    num = (num << SHIFT_AMOUNT_I) - (ulong)Fixed64.Half.m_rawValue;
-                    result = (result << SHIFT_AMOUNT_I) + (ulong)Fixed64.Half.m_rawValue;
-                }
-                else
-                {
-                    num <<= SHIFT_AMOUNT_I;
-                    result <<= SHIFT_AMOUNT_I;
-                }
-
-                bit = 1UL << (SHIFT_AMOUNT_I - 2);
-            }
+            root <<= halfShift;
+            return;
         }
 
-        // Rounding: round up if necessary
-        if (num > result && (num - result) > (result >> 1))
-            ++result;
+        if (remainder > uint.MaxValue)
+        {
+            // Shift the starting root by half a unit so the scaled remainder fits.
+            // Keep the original half-unit subtraction for bit-exact large roots.
+            remainder = ((remainder - root) << SHIFT_AMOUNT_I) - (ulong)Fixed64.Half.m_rawValue;
+            root = (root << halfShift) + (1UL << (halfShift - 1));
+        }
+        else
+        {
+            remainder <<= SHIFT_AMOUNT_I;
+            root <<= halfShift;
+        }
 
-        return Fixed64.FromRaw((long)result);
+        // Solve 2 * root * tail + tail² <= remainder. Ignoring tail²
+        // overshoots by at most one since tail <= 2^16 and twiceRoot > 2^32.
+        ulong twiceRoot = root << 1;
+        ulong tail = remainder / twiceRoot;
+        long error = (long)(remainder - twiceRoot * tail) - (long)(tail * tail);
+        root += tail;
+        if (error < 0)
+        {
+            --root;
+            error += (long)((root << 1) + 1);
+        }
+
+        remainder = (ulong)error;
     }
 
     /// <summary>
