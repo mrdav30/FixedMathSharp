@@ -214,6 +214,32 @@ internal static partial class WideFiniteAxisIntersection
             strict);
     }
 
+    // Two point cores separated on one coordinate have an exact signed
+    // unit normal. With identity frames, each radial product is exact too.
+    // Keep coincident centers (caller fallback), general orientations and
+    // spans or radius sums outside the scalar range on the wide path.
+    private static bool TryGetAxialPointContact(
+        Vector3d first, Vector3d second, Fixed64 firstRadius, Fixed64 secondRadius,
+        out Vector3d normal, out Fixed64 depth)
+    {
+        normal = default;
+        depth = default;
+        if (!Vector3d.TrySubtract(second, first, out Vector3d delta)
+            || !Fixed64.TryAdd(firstRadius, secondRadius, out Fixed64 reach))
+            return false;
+
+        int axis = delta.X != Fixed64.Zero ? 0 : delta.Y != Fixed64.Zero ? 1 : 2;
+        Fixed64 separation = delta[axis];
+        delta[axis] = Fixed64.Zero;
+        // Compare before taking the magnitude so MinValue cannot look like MaxValue.
+        if (!delta.IsZero || separation == Fixed64.Zero || separation < -reach || separation > reach)
+            return false;
+
+        normal[axis] = separation > Fixed64.Zero ? Fixed64.One : -Fixed64.One;
+        depth = reach - FixedMath.Abs(separation);
+        return true;
+    }
+
     internal static bool TryGetCenteredCapsulesContact(
         Vector2d firstCenter,
         Fixed64 firstAnchorRotation,
@@ -228,6 +254,21 @@ internal static partial class WideFiniteAxisIntersection
         Vector2d fallbackNormal,
         out FixedContactAnchors2d contact)
     {
+        if (firstLength == Fixed64.Zero && secondLength == Fixed64.Zero
+            && firstAnchorRotation == Fixed64.Zero && secondAnchorRotation == Fixed64.Zero
+            && TryGetAxialPointContact(
+                new Vector3d(firstCenter.X, firstCenter.Y, default),
+                new Vector3d(secondCenter.X, secondCenter.Y, default),
+                firstRadius, secondRadius, out Vector3d axis, out Fixed64 axialDepth))
+        {
+            var direction = new Vector2d(axis.X, axis.Y);
+            contact = new FixedContactAnchors2d(
+                new FixedPointAnchor2d(firstCenter, firstAnchorRotation, default, direction * firstRadius),
+                new FixedPointAnchor2d(secondCenter, secondAnchorRotation, default, -direction * secondRadius),
+                direction, axialDepth, false);
+            return true;
+        }
+
         GetCenteredAxesCandidate(
             firstCenter,
             firstAxis,
@@ -325,6 +366,18 @@ internal static partial class WideFiniteAxisIntersection
         Vector3d fallbackNormal,
         out FixedContactAnchors contact)
     {
+        if (firstLength == Fixed64.Zero && secondLength == Fixed64.Zero
+            && firstRotation == FixedQuaternion.Identity && secondRotation == FixedQuaternion.Identity
+            && TryGetAxialPointContact(firstCenter, secondCenter, firstRadius, secondRadius,
+                out Vector3d axis, out Fixed64 axialDepth))
+        {
+            contact = new FixedContactAnchors(
+                new FixedPointAnchor(firstCenter, firstRotation, default, axis * firstRadius),
+                new FixedPointAnchor(secondCenter, secondRotation, default, -axis * secondRadius),
+                axis, axialDepth, false);
+            return true;
+        }
+
         GetCenteredAxesCandidate(
             firstCenter,
             firstAxis,

@@ -159,8 +159,15 @@ diagonal, rotated, coincident, large-coordinate and separated fixtures. Its
 `CapsuleControl` case retains nonzero core lengths to detect changes outside the
 point-core path. Setup verifies classification, normal, depth and clamping; the
 matching `ZeroCoreContactTests` cover raw boundaries and retained witnesses.
-These are complete direct geometry queries, not Boolean overlap tests or
-simulation-frame timings.
+For identity frames and distinct point cores on one coordinate, a signed
+unit axis gives the exact normal and both local radial displacements.
+The shortcut requires a representable coordinate difference and radius
+sum. Compare these hits with rotated, diagonal, coincident and separated
+cases to account for the cost of falling back to the wide calculation.
+When the distance denominator equals one, the wide radius check can
+square the combined raw radii directly. The largest sum still fits an
+unsigned 64-bit integer. The fixture times complete contact queries,
+including anchor construction on hits.
 
 `oriented-box-anchor` includes paired `SpherePrimary`/`SphereStrict`,
 `CapsulePrimary`/`CapsuleStrict`, and `CylinderManifold`/`CylinderStrict` rows

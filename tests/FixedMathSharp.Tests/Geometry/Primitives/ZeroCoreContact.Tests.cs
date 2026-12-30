@@ -5,6 +5,87 @@ namespace FixedMathSharp.Tests;
 
 public sealed class ZeroCoreContactTests
 {
+    [Theory]
+    [InlineData(long.MinValue, false, false)]
+    [InlineData(long.MinValue + 1, true, false)]
+    [InlineData(long.MinValue + 2, true, true)]
+    public void MaximumRadii_PreserveStrictAndInclusiveTangency(long origin, bool hit, bool overlap)
+    {
+        var a = new Vector2d(Fixed64.FromRaw(origin), default);
+        var b = new Vector2d(Fixed64.MaxValue, default);
+        var radius = Fixed64.MaxValue;
+        Assert.Equal(overlap, FixedSegment2d.DoCenteredCapsulesOverlapStrict(
+            a, Vector2d.Right, default, radius, b, Vector2d.Forward, default, radius));
+        Assert.Equal(hit, FixedSegment2d.TryGetCenteredCapsulesContact(
+            a, default, Vector2d.Right, default, radius,
+            b, default, Vector2d.Forward, default, radius, Vector2d.Left, out var contact));
+        Assert.Equal(Fixed64.FromRaw(overlap ? 1 : 0), contact.Depth);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(0, -1)]
+    [InlineData(1, 1)]
+    [InlineData(1, -1)]
+    [InlineData(2, 1)]
+    [InlineData(2, -1)]
+    public void AxialContact_PreservesExactRadialAnchorsAcrossTangency(int axis, int sign)
+    {
+        Vector3d normal = default;
+        normal[axis] = (Fixed64)sign;
+        var a = Fixed64.FromRaw(5);
+        var b = Fixed64.FromRaw(8);
+        for (int step = -1; step <= 1; step++)
+        {
+            Vector3d center = normal * Fixed64.FromRaw(13 + step);
+            var identity = FixedQuaternion.Identity;
+            Assert.Equal(step <= 0, FixedSegment.TryGetCenteredCapsulesContact(
+                default, identity, Vector3d.Up, default, a,
+                center, identity, Vector3d.Forward, default, b, Vector3d.Left, out var spatial));
+            if (step <= 0)
+            {
+                Assert.Equal(normal, spatial.Normal);
+                Assert.Equal(Fixed64.FromRaw(-step), spatial.Depth);
+                Assert.False(spatial.DepthIsClamped);
+                Assert.Equal(new FixedPointAnchor(default, identity, default, normal * a), spatial.FirstAnchor);
+                Assert.Equal(new FixedPointAnchor(center, identity, default, -normal * b), spatial.SecondAnchor);
+            }
+            if (axis == 2) continue;
+
+            var direction = new Vector2d(normal.X, normal.Y);
+            var point = new Vector2d(center.X, center.Y);
+            Assert.Equal(step <= 0, FixedSegment2d.TryGetCenteredCapsulesContact(
+                default, default, Vector2d.Right, default, a,
+                point, default, Vector2d.Forward, default, b, Vector2d.Left, out var planar));
+            if (step <= 0)
+            {
+                Assert.Equal(direction, planar.Normal);
+                Assert.Equal(spatial.Depth, planar.Depth);
+                Assert.False(planar.DepthIsClamped);
+                Assert.Equal(new FixedPointAnchor2d(default, default, default, direction * a), planar.FirstAnchor);
+                Assert.Equal(new FixedPointAnchor2d(point, default, default, -direction * b), planar.SecondAnchor);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(0L, 0L, 1L, 2L, true, 3L, false)]
+    [InlineData(0L, long.MinValue, long.MaxValue, 0L, false, 0L, false)]
+    [InlineData(1L, long.MinValue, long.MaxValue, 0L, false, 0L, false)]
+    [InlineData(0L, 1L, long.MaxValue, 2L, true, long.MaxValue, true)]
+    public void IdentityFrames_KeepFallbackAndWideRange(long x, long y, long ra, long rb,
+        bool hit, long depth, bool clamped)
+    {
+        var a = new Vector2d(Fixed64.FromRaw(x), default);
+        var b = new Vector2d(Fixed64.FromRaw(y), default);
+        Assert.Equal(hit, FixedSegment2d.TryGetCenteredCapsulesContact(
+            a, default, Vector2d.Right, default, Fixed64.FromRaw(ra),
+            b, default, Vector2d.Forward, default, Fixed64.FromRaw(rb), Vector2d.Forward, out var contact));
+        Assert.Equal(depth, contact.Depth.m_rawValue);
+        Assert.Equal(clamped, contact.DepthIsClamped);
+        if (x == y) Assert.Equal(Vector2d.Forward, contact.Normal);
+    }
+
     [Fact]
     public void NonzeroCoreControl_RoundsDepthJustBelowAnIntegerAfterEndpointClamping()
     {

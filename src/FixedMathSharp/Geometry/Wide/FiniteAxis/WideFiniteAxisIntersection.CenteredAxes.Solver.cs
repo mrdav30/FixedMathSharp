@@ -344,14 +344,22 @@ internal static partial class WideFiniteAxisIntersection
         Signed192 combinedRadius = WideArithmetic.AddSigned192(
             Signed192.Signed(firstRadius.m_rawValue),
             Signed192.Signed(secondRadius.m_rawValue));
-        Signed576 radiusNumerator = WideArithmetic.MultiplySigned320(
-            distanceDenominator,
-            Signed320.ExtendValue(combinedRadius));
-        int comparison = WideArithmetic.SubtractSigned832(
-            squaredDistanceNumerator,
-            WideArithmetic.MultiplySigned576ToSigned832(
-                radiusNumerator,
-                radiusNumerator)).Sign;
+        // Point cores use raw coordinates over one. Two nonnegative
+        // Fixed64 radii sum to at most 2^64 - 2, so their exact square
+        // fits the existing unsigned 128-bit radius product.
+        Signed832 squaredRadius;
+        if (distanceDenominator.Equals(Signed320.ExtendValue(Scale)))
+        {
+            squaredRadius = Signed832.ExtendValue(GetSquaredRadius(combinedRadius));
+        }
+        else
+        {
+            Signed576 radiusNumerator = WideArithmetic.MultiplySigned320(
+                distanceDenominator,
+                Signed320.ExtendValue(combinedRadius));
+            squaredRadius = WideArithmetic.MultiplySigned576ToSigned832(radiusNumerator, radiusNumerator);
+        }
+        int comparison = WideArithmetic.SubtractSigned832(squaredDistanceNumerator, squaredRadius).Sign;
         return strict ? comparison < 0 : comparison <= 0;
     }
 
