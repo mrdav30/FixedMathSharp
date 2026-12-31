@@ -183,9 +183,9 @@ public partial struct Fixed64
 #if NET10_0_OR_GREATER
         hi = Math.BigMul(a, b, out lo);
 #else
-        ulong aLo = (uint)a;
+        ulong aLo = a & uint.MaxValue;
         ulong aHi = a >> 32;
-        ulong bLo = (uint)b;
+        ulong bLo = b & uint.MaxValue;
         ulong bHi = b >> 32;
 
         ulong p0 = aLo * bLo;
@@ -193,9 +193,9 @@ public partial struct Fixed64
         ulong p2 = aHi * bLo;
         ulong p3 = aHi * bHi;
 
-        ulong middle = (p0 >> 32) + (uint)p1 + (uint)p2;
+        ulong middle = (p0 >> 32) + (p1 & uint.MaxValue) + (p2 & uint.MaxValue);
 
-        lo = (p0 & 0xFFFFFFFFUL) | (middle << 32);
+        lo = (p0 & uint.MaxValue) | (middle << 32);
         hi = p3 + (p1 >> 32) + (p2 >> 32) + (middle >> 32);
 #endif
     }
@@ -351,54 +351,39 @@ public partial struct Fixed64
             overflow++;
     }
 
-    /// <summary>
-    /// Shifts the unsigned 128-bit value (hi:lo) right by <paramref name="shift"/> bits,
-    /// applying round-half-to-even to the discarded bits.
-    /// </summary>
-    /// <param name="hi">Upper 64 bits of the 128-bit value.</param>
-    /// <param name="lo">Lower 64 bits of the 128-bit value.</param>
-    /// <param name="shift">Number of bits to shift right. Must be in the range 1..63.</param>
-    /// <param name="overflowed">
-    /// True if the shifted or rounded result exceeded 64 bits.
-    /// </param>
-    /// <returns>
-    /// The rounded 64-bit result of ((hi:lo) >> shift).
-    /// </returns>
+    // Add just under half a unit to the discarded bits. An odd floor gets
+    // one more bit of bias so an exact tie rounds up to even. The low word
+    // contains both the remainder and the floor's parity for shifts 1..32.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ulong ShiftRightRoundedToEven(ulong hi, ulong lo, int shift, out bool overflowed)
+    private static ulong RoundingIncrement(ulong low, int shift)
     {
-        // Preconditions: 1 <= shift <= 63
-
-        // Bits above the low 64 result bits must be preserved as saturation state
-        // before the lower projection can wrap back into range.
-        overflowed = (hi >> shift) != 0UL;
-
-        // Integer part after shifting right by 'shift':
-        // result = ((hi << (64 - shift)) | (lo >> shift))
-        ulong result = (hi << (64 - shift)) | (lo >> shift);
-
-        // Discarded remainder bits are the low 'shift' bits of lo.
-        ulong remainderMask = (1UL << shift) - 1UL;
-        ulong remainder = lo & remainderMask;
-
-        // Halfway value among the discarded bits.
+        ulong remainder = low & ((1UL << shift) - 1);
         ulong half = 1UL << (shift - 1);
+        return (remainder + (half - 1) + ((low >> shift) & 1UL)) >> shift;
+    }
 
-        // Round-half-to-even:
-        // - round up if remainder > half
-        // - if exactly half, round so final result is even
-        bool shouldRoundUp =
-            remainder > half ||
-            (remainder == half && (result & 1UL) != 0);
-
-        if (shouldRoundUp)
+    private static Fixed64 DivideByPowerOfTwo(ulong dividendMagnitude, ulong divisorMagnitude, bool negative)
+    {
+        // For divisor 2^k, the raw quotient is dividend * 2^(32-k).
+        int shift = CountLeadingZeroes(divisorMagnitude) - 31;
+        ulong powerMagnitude;
+        if (shift >= 0)
         {
-            ulong incremented = result + 1UL;
-            overflowed |= incremented < result;
-            result = incremented;
+            ulong limit = negative ? 1UL << 63 : (ulong)long.MaxValue;
+            if (dividendMagnitude > (limit >> shift))
+                return negative ? MinValue : MaxValue;
+
+            powerMagnitude = dividendMagnitude << shift;
+        }
+        else
+        {
+            powerMagnitude = (dividendMagnitude >> -shift) + RoundingIncrement(dividendMagnitude, -shift);
         }
 
-        return result;
+        if (powerMagnitude > long.MaxValue)
+            return negative ? MinValue : MaxValue;
+
+        return new Fixed64(negative ? -(long)powerMagnitude : (long)powerMagnitude);
     }
 
     /// <summary>
@@ -407,8 +392,8 @@ public partial struct Fixed64
     /// <remarks>
     /// The divisor magnitude must be in the range 1 through 2^63, inclusive, matching the
     /// unsigned magnitude of any signed raw value. This bound keeps remainder doubling within
-    /// <see cref="ulong"/>. Binary-power divisors use direct shifts; other divisors use a guarded
-    /// quotient. Both paths round to the nearest even raw value before final saturation.
+    /// <see cref="ulong"/>. Powers of two and unit dividends have exact shortcuts. All paths
+    /// round to the nearest even raw value before saturation.
     /// </remarks>
     internal static Fixed64 DivideMagnitude(
         ulong dividendMagnitude,
@@ -416,28 +401,18 @@ public partial struct Fixed64
         bool negative)
     {
         if ((divisorMagnitude & (divisorMagnitude - 1UL)) == 0UL)
+            return DivideByPowerOfTwo(dividendMagnitude, divisorMagnitude, negative);
+
+        if (dividendMagnitude == (ulong)FixedMath.ONE_L)
         {
-            // For divisor 2^k, the raw quotient is dividend * 2^(32-k).
-            int shift = CountLeadingZeroes(divisorMagnitude) - 31;
-            ulong powerMagnitude;
-            if (shift >= 0)
-            {
-                ulong limit = negative ? 1UL << 63 : (ulong)long.MaxValue;
-                if (dividendMagnitude > (limit >> shift))
-                    return negative ? MinValue : MaxValue;
-
-                powerMagnitude = dividendMagnitude << shift;
-            }
-            else
-            {
-                // A full-width dividend can round up to the negative limit.
-                powerMagnitude = ShiftRightRoundedToEven(0UL, dividendMagnitude, -shift, out _);
-            }
-
-            if (powerMagnitude > long.MaxValue)
-                return negative ? MinValue : MaxValue;
-
-            return new Fixed64(negative ? -(long)powerMagnitude : (long)powerMagnitude);
+            // The reciprocal numerator is 2^64. Divide one less and account
+            // for that missing unit in the rounding threshold. A tie would
+            // require the divisor to divide 2^65, already handled above.
+            // The remaining divisors are at least three, so the result fits.
+            ulong reciprocal = ulong.MaxValue / divisorMagnitude;
+            if (ulong.MaxValue - reciprocal * divisorMagnitude >= divisorMagnitude / 2)
+                reciprocal++;
+            return new Fixed64(negative ? -(long)reciprocal : (long)reciprocal);
         }
 
         ulong remainder = dividendMagnitude;
@@ -462,7 +437,9 @@ public partial struct Fixed64
             bitPos -= shift;
 
             ulong div = remainder / divider;
-            remainder %= divider;
+            // As for the reciprocal, quotient * divisor fits the numerator.
+            // Reuse it here because % can emit a second hardware divide.
+            remainder -= div * divider;
             quotient += div << bitPos;
 
             if ((div & ~(ulong.MaxValue >> bitPos)) != 0)

@@ -70,8 +70,12 @@ public class Fixed64Tests
         long[] rawValues =
         {
             long.MinValue, long.MinValue + 1L,
+            // Their product is 2^95 - 2. Rounding the positive floor must saturate.
+            (1L << 48) - 2, (1L << 47) + 1,
             -rawOne - 1L, -rawOne, -rawOne + 1L,
-            -1L, 0L, 1L,
+            // Exercise both floor parities and signs just below, at and above half.
+            -3L, -1L, 0L, 1L, 3L,
+            rawOne / 2 - 1, rawOne / 2, rawOne / 2 + 1,
             rawOne - 1L, rawOne, rawOne + 1L,
             long.MaxValue - 1L, long.MaxValue
         };
@@ -205,6 +209,11 @@ public class Fixed64Tests
             (-1L, Fixed64.Two.m_rawValue),
             (-3L, Fixed64.Two.m_rawValue),
             (-5L, Fixed64.Two.m_rawValue),
+            // ulong.MaxValue % 6 is exactly the reciprocal rounding threshold.
+            (FixedMath.ONE_L, 6L),
+            (-FixedMath.ONE_L, 6L),
+            (FixedMath.ONE_L, -6L),
+            (-FixedMath.ONE_L, -6L),
             (long.MinValue, long.MinValue),
             (long.MinValue, -Fixed64.One.m_rawValue),
             (long.MinValue, Fixed64.One.m_rawValue),
@@ -302,12 +311,12 @@ public class Fixed64Tests
     }
 
     [Fact]
-    public void Divide_NonBinaryNeighborsOfEveryPower_KeepGeneralDivisionResults()
+    public void Divide_NonBinaryNeighborsOfEveryPower_MatchBigIntegerOracle()
     {
         long[] dividends =
         {
-            long.MinValue, long.MinValue + 1, -4_294_967_297L, -3, -1, 0,
-            1, 3, 4_294_967_297L, long.MaxValue - 1, long.MaxValue
+            long.MinValue, long.MinValue + 1, -4_294_967_297L, -FixedMath.ONE_L, -3, -1, 0,
+            1, 3, FixedMath.ONE_L, 4_294_967_297L, long.MaxValue - 1, long.MaxValue
         };
         for (int exponent = 2; exponent <= 63; exponent++)
         {

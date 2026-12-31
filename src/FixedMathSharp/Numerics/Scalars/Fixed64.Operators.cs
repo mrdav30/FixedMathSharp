@@ -99,42 +99,25 @@ public partial struct Fixed64
         long xl = x.m_rawValue;
         long yl = y.m_rawValue;
 
-        int shift = FixedMath.SHIFT_AMOUNT_I;
+#if NET10_0_OR_GREATER
+        long high = Math.BigMul(xl, yl, out long low);
+        ulong bits = unchecked((ulong)low);
+#else
+        // Reinterpret the unsigned product as signed. Each negative operand
+        // subtracts the other operand once from the high word modulo 2^64.
+        Multiply64To128(unchecked((ulong)xl), unchecked((ulong)yl), out ulong upper, out ulong bits);
+        long high = unchecked((long)upper - ((xl >> 63) & yl) - ((yl >> 63) & xl));
+#endif
+        // The Q32.32 floor fits when the upper word fits a signed 32-bit
+        // integer. An out-of-range floor can at best round back to MinValue.
+        if (high != unchecked((int)high))
+            return high < 0 ? MinValue : MaxValue;
 
-        // Determine sign of the final result.
-        bool negative = ((xl ^ yl) < 0);
+        long floor = (high << FixedMath.SHIFT_AMOUNT_I) | (long)(bits >> FixedMath.SHIFT_AMOUNT_I);
+        if (floor == long.MaxValue)
+            return MaxValue;
 
-        // Convert to unsigned magnitudes safely, including long.MinValue.
-        ulong ax = AbsToUInt64(xl);
-        ulong ay = AbsToUInt64(yl);
-
-        // Compute exact 128-bit unsigned product: (hi << 64) | lo
-        Multiply64To128(ax, ay, out ulong hi, out ulong lo);
-
-        // Shift-right with round-half-to-even using the FULL discarded remainder.
-        ulong magnitude = ShiftRightRoundedToEven(hi, lo, shift, out bool roundedOverflow);
-
-        // If rounding overflowed the shifted magnitude, carry it into saturation handling.
-        if (!negative)
-        {
-            if (roundedOverflow || magnitude > long.MaxValue)
-                return new Fixed64(FixedMath.MAX_VALUE_L);
-
-            return new Fixed64((long)magnitude);
-        }
-        else
-        {
-            // For negative results, magnitude may be exactly 2^63, which maps to long.MinValue.
-            const ulong minValueMagnitude = 0x8000000000000000UL;
-
-            if (roundedOverflow || magnitude > minValueMagnitude)
-                return new Fixed64(FixedMath.MIN_VALUE_L);
-
-            if (magnitude == minValueMagnitude)
-                return new Fixed64(FixedMath.MIN_VALUE_L);
-
-            return new Fixed64(-(long)magnitude);
-        }
+        return new Fixed64(floor + (long)RoundingIncrement(bits, FixedMath.SHIFT_AMOUNT_I));
     }
 
     /// <summary>
