@@ -498,8 +498,7 @@ public partial struct Vector4d : IEquatable<Vector4d>, IComparable<Vector4d>, IE
     /// </summary>
     /// <returns><see langword="true"/> if the vector is nonzero and its squared length differs from one by at most <see cref="Fixed64.Epsilon"/>, otherwise <see langword="false"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly bool IsNormalized() =>
-        !IsZero && FixedMath.Abs(MagnitudeSquared - Fixed64.One) <= Fixed64.Epsilon;
+    public readonly bool IsNormalized() => Fixed64.HasUnitSquaredLength(X, Y, Z, W);
 
     /// <summary>Checks the absolute values of all components against epsilon.</summary>
     /// <returns><see langword="true"/> if every component magnitude strictly exceeds <see cref="Fixed64.Epsilon"/>, otherwise <see langword="false"/>.</returns>

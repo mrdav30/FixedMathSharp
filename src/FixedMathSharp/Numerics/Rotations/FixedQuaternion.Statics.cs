@@ -23,12 +23,7 @@ public partial struct FixedQuaternion
     /// epsilon of one.
     /// </summary>
     /// <returns><see langword="true"/> if the rounded, nonzero squared length differs from one by at most <see cref="Fixed64.Epsilon"/>, otherwise <see langword="false"/>.</returns>
-    public bool IsNormalized()
-    {
-        Fixed64 squaredMagnitude = GetNormalizationSquaredMagnitude(this);
-        return squaredMagnitude != Fixed64.Zero
-            && FixedMath.Abs(squaredMagnitude - Fixed64.One) <= Fixed64.Epsilon;
-    }
+    public bool IsNormalized() => Fixed64.HasUnitSquaredLength(X, Y, Z, W);
 
     /// <summary>
     /// Calculates the magnitude (or length) of the specified quaternion.

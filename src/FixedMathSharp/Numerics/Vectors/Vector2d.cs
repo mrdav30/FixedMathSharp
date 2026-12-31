@@ -465,12 +465,7 @@ public partial struct Vector2d : IEquatable<Vector2d>, IComparable<Vector2d>, IE
     /// </summary>
     /// <returns><see langword="true"/> if the vector is nonzero and its squared length differs from one by at most <see cref="Fixed64.Epsilon"/>, otherwise <see langword="false"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly bool IsNormalized()
-    {
-        Fixed64 squaredMagnitude = X * X + Y * Y;
-        return squaredMagnitude != Fixed64.Zero
-            && FixedMath.Abs(squaredMagnitude - Fixed64.One) <= Fixed64.Epsilon;
-    }
+    public readonly bool IsNormalized() => Fixed64.HasUnitSquaredLength(X, Y);
 
     /// <summary>
     /// Attempts to return this vector's magnitude rounded outward to the

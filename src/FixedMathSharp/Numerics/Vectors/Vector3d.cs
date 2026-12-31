@@ -527,11 +527,7 @@ public partial struct Vector3d : IEquatable<Vector3d>, IComparable<Vector3d>, IE
     /// <see cref="Fixed64.Epsilon"/> of 1.
     /// </summary>
     /// <returns><see langword="true"/> if the vector is nonzero and its squared length differs from one by at most <see cref="Fixed64.Epsilon"/>, otherwise <see langword="false"/>.</returns>
-    public bool IsNormalized()
-    {
-        Fixed64 sqrMagnitude = MagnitudeSquared;
-        return sqrMagnitude != Fixed64.Zero && FixedMath.Abs(sqrMagnitude - Fixed64.One) <= Fixed64.Epsilon;
-    }
+    public bool IsNormalized() => Fixed64.HasUnitSquaredLength(X, Y, Z);
 
     /// <summary>
     /// Attempts to return this vector's magnitude rounded outward to the

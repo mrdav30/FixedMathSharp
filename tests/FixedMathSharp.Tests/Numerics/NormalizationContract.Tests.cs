@@ -2,11 +2,43 @@ using Xunit;
 
 namespace FixedMathSharp.Tests;
 
+/// <summary>Checks normalization and squared length tolerances across vectors and rotations.</summary>
 public sealed class NormalizationContractTests
 {
     private const long NearNegativeUnitRaw = -4_294_967_445L;
     private const long NearPositiveUnitRaw = 4_294_967_445L;
     private const long MinorComponentRaw = 150L;
+
+    [Theory]
+    [InlineData(4_294_967_424L, 46_340, 0, 0)]
+    [InlineData(-4_294_967_424L, 46_341, 0, 0)]
+    [InlineData(4_294_967_167L, 65_536, 65_536, 0)]
+    [InlineData(4_294_967_424L, 0, 0, -46_341)]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(4_294_967_296L, long.MinValue, 0, 0)]
+    [InlineData(4_294_967_296L, 0, long.MaxValue, 0)]
+    [InlineData(4_294_967_296L, 0, 0, -8_589_934_592L)]
+    public void IsNormalized_ShouldMatchIndividuallyRoundedSquares(long rawX, long rawY, long rawZ, long rawW)
+    {
+        // The high tolerance boundary is 128 raw units above one on X.
+        // Adding 46,340 raw units on another axis rounds its square to zero.
+        // Adding 46,341 contributes one raw unit and crosses the boundary.
+        Fixed64 x = Fixed64.FromRaw(rawX);
+        Fixed64 y = Fixed64.FromRaw(rawY);
+        Fixed64 z = Fixed64.FromRaw(rawZ);
+        Fixed64 w = Fixed64.FromRaw(rawW);
+        Fixed64 xy = x * x + y * y;
+        Fixed64 xyz = xy + z * z;
+        Fixed64 xyzw = xyz + w * w;
+
+        static bool WithinTolerance(Fixed64 squared) =>
+            FixedMath.Abs(squared - Fixed64.One) <= Fixed64.Epsilon;
+
+        Assert.Equal(WithinTolerance(xy), new Vector2d(x, y).IsNormalized());
+        Assert.Equal(WithinTolerance(xyz), new Vector3d(x, y, z).IsNormalized());
+        Assert.Equal(WithinTolerance(xyzw), new Vector4d(x, y, z, w).IsNormalized());
+        Assert.Equal(WithinTolerance(xyzw), new FixedQuaternion(x, y, z, w).IsNormalized());
+    }
 
     [Fact]
     public void OrdinaryMagnitudeDivision_RepairsBoundaryRoundingAcrossEveryDimension()

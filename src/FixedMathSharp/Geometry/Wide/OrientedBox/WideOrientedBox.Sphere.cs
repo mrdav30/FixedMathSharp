@@ -110,6 +110,24 @@ internal static partial class WideOrientedBox
         Fixed64 sphereRadius,
         out FixedContactAnchors contact)
     {
+        if (orientation == FixedQuaternion.Identity)
+        {
+            if (!TryGetSphereClearance(center.X, sphereCenter.X, halfExtents.X, sphereRadius, out Fixed64 x)
+                || !TryGetSphereClearance(center.Y, sphereCenter.Y, halfExtents.Y, sphereRadius, out Fixed64 y)
+                || !TryGetSphereClearance(center.Z, sphereCenter.Z, halfExtents.Z, sphereRadius, out Fixed64 z))
+            {
+                contact = default;
+                return false;
+            }
+
+            if (HasAtMostOneOutsideAxis(x < Fixed64.Zero, y < Fixed64.Zero, z < Fixed64.Zero))
+            {
+                contact = GetAxisAlignedFaceContact(center, halfExtents, new Vector3d(x, y, z),
+                    sphereCenter, sphereRotation, sphereRadius);
+                return true;
+            }
+        }
+
         WideRationalBasis3d basis = new(orientation);
         GetPointProjections(
             sphereCenter,
@@ -127,8 +145,7 @@ internal static partial class WideOrientedBox
 
         // With at most one outside coordinate, signed clearance to the
         // nearest face gives the exact depth. Edges and corners need a norm.
-        int outsideCount = (outsideX ? 1 : 0) + (outsideY ? 1 : 0) + (outsideZ ? 1 : 0);
-        if (outsideCount <= 1)
+        if (HasAtMostOneOutsideAxis(outsideX, outsideY, outsideZ))
         {
             return TryGetFaceSphereContact(
                 center, orientation, basis, sphereCenter, sphereRotation, sphereRadius,
@@ -206,6 +223,50 @@ internal static partial class WideOrientedBox
         return true;
     }
 
+    private static bool HasAtMostOneOutsideAxis(bool x, bool y, bool z) =>
+        !((x & y) | (x & z) | (y & z));
+
+    private static bool TryGetSphereClearance(
+        Fixed64 center, Fixed64 point, Fixed64 extent, Fixed64 radius, out Fixed64 clearance)
+    {
+        // An ordered raw difference fits ulong even across the scalar limits.
+        // The sum of two nonnegative raw lengths is at most 2^64 - 2.
+        ulong distance = point < center
+            ? unchecked((ulong)center.m_rawValue - (ulong)point.m_rawValue)
+            : unchecked((ulong)point.m_rawValue - (ulong)center.m_rawValue);
+        if (distance > (ulong)extent.m_rawValue + (ulong)radius.m_rawValue)
+        {
+            clearance = default;
+            return false;
+        }
+
+        // Admission bounds the signed result to [-radius, extent].
+        clearance = Fixed64.FromRaw(unchecked(extent.m_rawValue - (long)distance));
+        return true;
+    }
+
+    private static FixedContactAnchors GetAxisAlignedFaceContact(
+        Vector3d center, Vector3d halfExtents, Vector3d clearance,
+        Vector3d sphereCenter, FixedQuaternion sphereRotation, Fixed64 sphereRadius)
+    {
+        // The sole outside face wins. For containment keep X/Y/Z tie order.
+        int face = clearance.X <= clearance.Y ? 0 : 1;
+        if (clearance.Z < clearance[face])
+            face = 2;
+
+        // Only the chosen component can exceed its extent or saturate in
+        // subtraction. Its sign is exact and the face replaces its magnitude.
+        Vector3d local = sphereCenter - center;
+        local[face] = FixedMath.CopySign(halfExtents[face], local[face]);
+        Vector3d normal = Vector3d.Zero;
+        normal[face] = FixedMath.CopySign(Fixed64.One, local[face]);
+        bool clamped = !Fixed64.TryAdd(sphereRadius, clearance[face], out Fixed64 depth);
+        return new FixedContactAnchors(
+            new FixedPointAnchor(center, FixedQuaternion.Identity, local),
+            GetAxisAlignedSphereAnchor(sphereCenter, sphereRotation, sphereRadius, normal),
+            normal, clamped ? Fixed64.MaxValue : depth, clamped);
+    }
+
     private static bool TryGetFaceSphereContact(
         Vector3d center,
         FixedQuaternion orientation,
@@ -261,32 +322,14 @@ internal static partial class WideOrientedBox
         if (negative)
             (x, y, z) = (WideArithmetic.Negate(x), WideArithmetic.Negate(y), WideArithmetic.Negate(z));
 
-        Vector3d normal;
-        Vector3d boxLocalPoint;
-        bool axisAligned = orientation == FixedQuaternion.Identity;
-        if (axisAligned)
-        {
-            // The identity basis has denominator one. Clamping to the face
-            // bounds every local coordinate by a representable half-extent.
-            normal = new Vector3d(x.Sign, y.Sign, z.Sign);
-            boxLocalPoint = new Vector3d(
-                Fixed64.FromRaw(unchecked((long)localX.Word0)),
-                Fixed64.FromRaw(unchecked((long)localY.Word0)),
-                Fixed64.FromRaw(unchecked((long)localZ.Word0)));
-        }
-        else
-        {
-            // Outside, the exact center-to-face delta is a positive multiple
-            // of this axis. Preserve radial normalization and its rounding.
-            normal = clearance.Sign < 0
-                ? WideNormalization.GetNormalized(ToSigned576(x), ToSigned576(y), ToSigned576(z))
-                : GetAxis(x, y, z, basis.Denominator, false);
-            boxLocalPoint = GetRationalLocalPoint(basis, localX, localY, localZ);
-        }
-
-        FixedPointAnchor sphereAnchor = GetFaceSphereAnchor(
-            sphereCenter, sphereRotation, sphereRadius, axisAligned,
-            normal, x, y, z);
+        // Outside, the exact center-to-face delta is a positive multiple
+        // of this axis. Preserve radial normalization and its rounding.
+        Vector3d normal = clearance.Sign < 0
+            ? WideNormalization.GetNormalized(ToSigned576(x), ToSigned576(y), ToSigned576(z))
+            : GetAxis(x, y, z, basis.Denominator, false);
+        Vector3d boxLocalPoint = GetRationalLocalPoint(basis, localX, localY, localZ);
+        FixedPointAnchor sphereAnchor = GetSphereSurfaceAnchor(
+            sphereCenter, sphereRotation, sphereRadius, ToSigned576(x), ToSigned576(y), ToSigned576(z));
         Signed320 maximumNumerator = WideArithmetic.MultiplySigned192(
             Signed192.Raw(Fixed64.MaxValue),
             basis.Denominator);
@@ -318,19 +361,19 @@ internal static partial class WideOrientedBox
         return true;
     }
 
-    private static FixedPointAnchor GetFaceSphereAnchor(
-        Vector3d sphereCenter, FixedQuaternion rotation, Fixed64 radius,
-        bool axisAligned, Vector3d normal, Signed192 x, Signed192 y, Signed192 z)
+    private static FixedPointAnchor GetAxisAlignedSphereAnchor(
+        Vector3d sphereCenter, FixedQuaternion rotation, Fixed64 radius, Vector3d normal)
     {
         // For a cardinal face, the quaternion leaves its axis fixed exactly
         // when its vector part is parallel to the axis. The radial product
         // then has no sub-raw remainder and needs no local projection.
         Vector3d spin = new(rotation.X, rotation.Y, rotation.Z);
-        return axisAligned
-            && Vector3d.Cross(normal, spin) == Vector3d.Zero
+        return Vector3d.Cross(normal, spin) == Vector3d.Zero
             ? new FixedPointAnchor(sphereCenter, rotation, Vector3d.Zero, -normal * radius)
             : GetSphereSurfaceAnchor(sphereCenter, rotation, radius,
-                ToSigned576(x), ToSigned576(y), ToSigned576(z));
+                ToSigned576(Signed192.Signed(normal.X.Sign())),
+                ToSigned576(Signed192.Signed(normal.Y.Sign())),
+                ToSigned576(Signed192.Signed(normal.Z.Sign())));
     }
 
     private static FixedPointAnchor GetSphereSurfaceAnchor(

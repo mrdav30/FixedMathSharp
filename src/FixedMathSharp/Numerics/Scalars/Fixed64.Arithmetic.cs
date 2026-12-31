@@ -5,9 +5,7 @@
 // See LICENSE file in the project root for full license information.
 //=======================================================================
 
-#if NET10_0_OR_GREATER
 using System;
-#endif
 using System.Runtime.CompilerServices;
 
 namespace FixedMathSharp;
@@ -18,6 +16,27 @@ namespace FixedMathSharp;
 /// </content>
 public partial struct Fixed64
 {
+    // Normalization checks use individually rounded Q32.32 squares. All terms are
+    // nonnegative, so an integer part above one already rules out a unit
+    // length. Bounding it at two keeps even four terms safe to add raw.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool HasUnitSquaredLength(Fixed64 x, Fixed64 y, Fixed64 z = default, Fixed64 w = default)
+    {
+        long squared = BoundedUnitSquare(x) + BoundedUnitSquare(y) + BoundedUnitSquare(z) + BoundedUnitSquare(w);
+        return Math.Abs(squared - One.m_rawValue) <= Epsilon.m_rawValue;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static long BoundedUnitSquare(Fixed64 value)
+    {
+        ulong magnitude = AbsToUInt64(value.m_rawValue);
+        Multiply64To128(magnitude, magnitude, out ulong high, out ulong low);
+        // A square cannot have exactly 31 trailing zeros, so the discarded
+        // word is never exactly half. Retain the rounding carry into bit 32.
+        ulong fraction = ((low >> (FixedMath.SHIFT_AMOUNT_I - 1)) + 1) >> 1;
+        return (long)((Math.Min(high, 2UL) << FixedMath.SHIFT_AMOUNT_I) + fraction);
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsAddOrSubtractResultExact(long left, long result, long overflowMask) =>
         (overflowMask & (left ^ result)) >= 0;
