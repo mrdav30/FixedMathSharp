@@ -347,7 +347,18 @@ internal static partial class WideConvex2dRelations
             numerator = denominator;
         }
 
-        targetOffset = new Vector2d(
+        targetOffset = GetProjectedOffset(featureStart, featureEnd, numerator, denominator);
+        return true;
+    }
+
+    internal static Vector2d GetProjectedOffset(
+        Vector2d featureStart, Vector2d featureEnd, Signed320 numerator, Signed320 denominator)
+    {
+        if (numerator.IsZero)
+            return featureStart;
+        if (numerator.Equals(denominator))
+            return featureEnd;
+        return new Vector2d(
             GetProjectedOffsetCoordinate(
                 featureStart.X,
                 WideArithmetic.Difference(featureEnd.X, featureStart.X),
@@ -358,10 +369,9 @@ internal static partial class WideConvex2dRelations
                 WideArithmetic.Difference(featureEnd.Y, featureStart.Y),
                 numerator,
                 denominator));
-        return true;
     }
 
-    internal static Fixed64 GetProjectedOffsetCoordinate(
+    private static Fixed64 GetProjectedOffsetCoordinate(
         Fixed64 featureStart,
         Signed192 edge,
         Signed320 parameterNumerator,

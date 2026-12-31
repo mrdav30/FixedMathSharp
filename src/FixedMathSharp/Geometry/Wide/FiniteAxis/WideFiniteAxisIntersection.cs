@@ -31,18 +31,6 @@ internal static partial class WideFiniteAxisIntersection
         }
     }
 
-    private readonly struct RationalBound320
-    {
-        internal readonly Signed320 Numerator;
-        internal readonly Signed320 Denominator;
-
-        internal RationalBound320(Signed320 numerator, Signed320 denominator)
-        {
-            Numerator = numerator;
-            Denominator = denominator;
-        }
-    }
-
     #endregion
 
     internal static bool TryGetCapsuleInterval(
@@ -693,7 +681,7 @@ internal static partial class WideFiniteAxisIntersection
         return new Signed192(0UL, middle, low);
     }
 
-    private static Signed192 GetDot(
+    internal static Signed192 GetDot(
         Vector2d leftEnd,
         Vector2d leftStart,
         Vector2d rightEnd,

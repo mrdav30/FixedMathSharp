@@ -15,6 +15,138 @@ public sealed class FixedConvex2dSweepContractsTests
     };
 
     [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public void SweptRoundShapes_KeepRampContactWhenFaceExtends(int scale, bool rotated)
+    {
+        Vector2d Rotate(Vector2d p) => rotated ? new(-p.Y, p.X) : p;
+        Vector2d origin = new(7, -13);
+        Fixed64 rotation = rotated ? Fixed64.HalfPi : Fixed64.Zero;
+        Vector2d[] ramp = { new(-3 * scale, -4 * scale), new(3 * scale, -4 * scale), new(-3 * scale, 4 * scale) };
+        Vector2d cap = origin + Rotate(Vector2d.Forward * Fixed64.FromFraction(7, 8));
+        Vector2d up = Rotate(Vector2d.Forward);
+
+        for (int winding = 0; winding < 2; winding++)
+        {
+            Assert.True(FixedConvex2dRelations.TryGetSweptCircleFirstDistance(
+                cap, Fixed64.Half, -up, Fixed64.Half, origin, rotation, ramp,
+                out Fixed64 distance, out Vector2d normal, out FixedPointAnchor2d hit));
+            Assert.Equal(Fixed64.FromFraction(1, 24), distance);
+            Assert.Equal(Rotate(new(Fixed64.FromFraction(4, 5), Fixed64.FromFraction(3, 5))), normal);
+            // Project (0, 7/8 - distance) onto 4x + 3y = 0. Rounding travel
+            // first puts Y one raw unit below the analytic tangent (−2/5, 8/15).
+            Vector2d expected = new(Fixed64.FromRaw(-1717986918), Fixed64.FromRaw(2290649224));
+            Assert.Equal(expected, hit.LocalPoint);
+            Assert.True(hit.TryGetPoint(out Vector2d world));
+            Assert.Equal(origin + Rotate(expected), world);
+
+            foreach (Fixed64 length in new[] { Fixed64.Zero, Fixed64.One })
+            {
+                Assert.True(FixedConvex2dRelations.TryGetSweptCenteredCapsuleFirstDistance(
+                    cap + up * (length * Fixed64.Half), up, length, Fixed64.Half,
+                    -up, Fixed64.Half, origin, rotation, ramp,
+                    out Fixed64 travel, out Vector2d surfaceNormal, out FixedPointAnchor2d contact));
+                Assert.Equal(distance, travel);
+                Assert.Equal(normal, surfaceNormal);
+                Assert.Equal(expected, contact.LocalPoint);
+            }
+            Array.Reverse(ramp);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SweptRoundShapes_RoundedNormalCannotReplaceAVertexOrImplyBroadside(bool extendTip)
+    {
+        Vector2d outward = new(Fixed64.FromFraction(4, 5), Fixed64.FromFraction(3, 5));
+        Vector2d axis = new(outward.Y, -outward.X);
+        // The optional fourth edge is parallel to the capsule but outside its reach.
+        Vector2d tip = new(-3, 4);
+        Vector2d[] ramp = extendTip
+            ? new Vector2d[] { new(-3, -4), new(3, -4), tip, tip - axis }
+            : new Vector2d[] { new(-3, -4), new(3, -4), tip };
+        for (int winding = 0; winding < 2; winding++)
+        {
+            // Center (7, -1) touches the lower tip, even though the rounded
+            // normal ranks the upper tip slightly higher.
+            Assert.True(FixedConvex2dRelations.TryGetSweptCircleFirstDistance(
+                new(7, 0), (Fixed64)5, -Vector2d.Forward, Fixed64.Two, Vector2d.Zero, ramp,
+                out Fixed64 distance, out Vector2d normal, out Vector2d vertex));
+            Assert.Equal(Fixed64.One, distance);
+            Assert.Equal(outward, normal);
+            Assert.Equal(new Vector2d(3, -4), vertex);
+
+            // This rounded axis is perpendicular to the returned normal but
+            // slopes two raw units away from the actual face per unit length.
+            Vector2d center = Vector2d.Forward * Fixed64.FromFraction(7, 8);
+            Assert.True(FixedConvex2dRelations.TryGetSweptCenteredCapsuleFirstDistance(
+                center, axis, Fixed64.Two, Fixed64.Half, -Vector2d.Forward, Fixed64.Half,
+                Vector2d.Zero, ramp, out distance, out normal, out Vector2d cap));
+            Assert.True(FixedConvex2dRelations.TryGetSweptCircleFirstDistance(
+                center - axis, Fixed64.Half, -Vector2d.Forward, Fixed64.Half, Vector2d.Zero, ramp,
+                out Fixed64 capDistance, out Vector2d capNormal, out Vector2d expected));
+            Assert.Equal(capDistance, distance);
+            Assert.Equal(capNormal, normal);
+            Assert.Equal(expected, cap);
+            Array.Reverse(ramp);
+        }
+    }
+
+    [Fact]
+    public void SweepCore_InitiallyCrossingAxisRetainsSupportWithoutAnEnteringCap()
+    {
+        // Downstream queries can enter the core without a static overlap check.
+        // The axis crosses both walls, but neither cap touches the box.
+        Assert.True(FixedConvex2dRelations.TryGetSweptCenteredCapsuleFirstDistanceCore(
+            Vector2d.Zero, Vector2d.Right, (Fixed64)8, Fixed64.Half, Vector2d.Forward, Fixed64.One,
+            Vector2d.Zero, Fixed64.Zero, UnitBox, out Fixed64 distance, out Vector2d normal, out Vector2d contact));
+        Assert.Equal(Fixed64.Zero, distance);
+        Assert.Equal(-Vector2d.Forward, normal);
+        Assert.Equal(-Vector2d.Forward, contact);
+    }
+
+    [Fact]
+    public void CapsuleChord_ProjectsRampBeforeRoundingTranslation()
+    {
+        Vector2d[] ramp = { new(-3, -4), new(3, -4), new(-3, 4) };
+        Assert.True(FixedConvex2dRelations.TryGetSweptCenteredCapsuleFirstDistanceCore(
+            Vector2d.Forward * Fixed64.FromFraction(7, 8), Vector2d.Right, Fixed64.Zero, Fixed64.Half,
+            new(-3, -4), (Fixed64)5, Vector2d.Zero, Fixed64.Zero, ramp,
+            out Fixed64 distance, out _, out Vector2d contact, authoredDisplacement: true));
+        Assert.Equal(Fixed64.FromFraction(5, 192), distance);
+        // Project (-3d/5, 7/8 - 4d/5) in one step. Rounding the components
+        // of travel independently would drop Y by one raw unit.
+        Assert.Equal(new Vector2d(Fixed64.FromRaw(-1785095782), Fixed64.FromRaw(2380127710)), contact);
+    }
+
+    [Fact]
+    public void SweptCapsule_BroadsideKeepsVertexOrCenterOfSupport()
+    {
+        Vector2d[] peak = { new(1, 0), new(-1, -2), new(3, -2) };
+        Vector2d[] floor = { new(-3, -1), new(3, -1), new(3, 0), new(-3, 0) };
+        for (int winding = 0; winding < 2; winding++)
+        {
+            Check(peak, (Fixed64)8, Vector2d.Right);
+            Check(floor, (Fixed64)2, Vector2d.Zero);
+            Check(floor, (Fixed64)8, Vector2d.Zero);
+            Array.Reverse(peak);
+            Array.Reverse(floor);
+        }
+
+        static void Check(Vector2d[] polygon, Fixed64 length, Vector2d expected)
+        {
+            Assert.True(FixedConvex2dRelations.TryGetSweptCenteredCapsuleFirstDistance(
+                new(0, 2), Vector2d.Right, length, Fixed64.Half, -Vector2d.Forward, (Fixed64)2,
+                Vector2d.Zero, polygon, out Fixed64 distance, out Vector2d normal, out Vector2d contact));
+            Assert.Equal(Fixed64.FromFraction(3, 2), distance);
+            Assert.Equal(Vector2d.Forward, normal);
+            Assert.Equal(expected, contact);
+        }
+    }
+
+    [Theory]
     [InlineData(false, false, false, false)]
     [InlineData(false, false, false, true)]
     [InlineData(false, false, true, false)]

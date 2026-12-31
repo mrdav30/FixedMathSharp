@@ -265,6 +265,14 @@ above `Fixed64.MaxValue` from an exactly representable maximum through
 `depthIsClamped`. These rules also apply to circle/polygon contacts and the
 initial-contact check in capsule/polygon sweeps.
 
+For a moving circle or capsule, use the polygon contact returned by
+`FixedConvex2dRelations.TryGetSweptCircleFirstDistance` or
+`TryGetSweptCenteredCapsuleFirstDistance` to follow a rotating surface.
+The sweep retains the edge or vertex it hit. Looking up the surface again
+from the rounded normal can select a distant tip of a long ramp.
+The contact is evaluated at the reported travel distance, so its final
+coordinates can differ by a raw unit from an ideal tangent.
+
 For a single capsule-side contact, the opposing polygon feature determines the
 axial position on the capsule. Projection and endpoint clamping use wide
 coordinates before rounding the axial parameter, so off-center vertices do not

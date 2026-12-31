@@ -20,7 +20,7 @@ active plans. File measured performance and allocation signals in the
 
 ## Active queue
 
-**Next issue ID:** `FMS-Issue-049`
+**Next issue ID:** `FMS-Issue-050`
 
 No open issues.
 
@@ -40,6 +40,7 @@ Dates and linked evidence reflect each investigation at closure.
 
 | Issue                                                                                                      | Resolved/closed | Outcome                                                                                                                                                                                                   | Evidence                                                                                             |
 | ---------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| FMS-Issue-049                                                                                              | 2026-12-30      | Swept circles and capsules keep the polygon contact at the winning edge or vertex. Extending a ramp no longer changes how far it carries a rider.                                                         | [Resolution](#fms-issue-049)                                                                         |
 | FMS-Issue-048                                                                                              | 2026-12-28      | Fixed the rejection of representable anchor offsets at the negative limit in the shared raw ratio divider.                                                                                                | [Resolution](#fms-issue-048)                                                                         |
 | FMS-Issue-047                                                                                              | 2026-12-14      | Release archives use verified package builds and stage both profiles before copying ZIPs.                                                                                                                 | [Resolution](#fms-issue-047-resolution)                                                              |
 | FMS-Issue-046                                                                                              | 2026-12-14      | Strict convexity now requires a single traversal of the boundary in either direction.                                                                                                                     | [Resolution](#fms-issue-046-resolution)                                                              |
@@ -93,6 +94,46 @@ Dates and linked evidence reflect each investigation at closure.
 advances the counter from 032 to 033, but no committed numbered entry or
 verified identity survives. Keep this slot reserved; do not infer a fix or
 assign it to an unrelated closed diagnostic.
+
+<a id="fms-issue-049"></a>
+
+### FMS-Issue-049 resolution
+
+**High · Fixed locally 2026-12-30.** On `f038d79` and `142a0dd` (Windows x64,
+.NET 10 Release), sweep a circle of radius 1/2 from (0, 7/8) down by 1/2
+against (−3, −4), (3, −4), (−3, 4) scaled by 1, 2 or 3 about the origin.
+`FixedConvex2dRelations.TryGetSweptCircleFirstDistance` and the zero-length
+centered capsule both returned the upper tip. The rounded normal separated
+the face endpoints by two raw dot units per scale factor.
+
+The [sweep](../../src/FixedMathSharp/Geometry/Primitives/Relations/FixedConvex2dRelations.cs)
+now retains the winning edge fraction or vertex. Distance 178956971 and
+normal (3435973837, 2576980378) are unchanged in raw Q32.32. Projecting at
+that reported distance gives (−1717986918, 2290649224), one raw Y unit
+below the rounded analytic tangent (−2/5, 8/15).
+[Regression tests](../../tests/FixedMathSharp.Tests/Geometry/Primitives/FixedConvex2dSweepContracts.Tests.cs)
+cover both windings, rotated and translated frames, tips, capsule sides
+and travel specified by displacement.
+
+In the [Gravitas Phase 12A replay](https://github.com/mrdav30/Gravitas/blob/develop/docs/feature-work/2026-12-19-dimensional-physics-parity-and-hardening-plan.md#ramp-anchor),
+a 1/128-radian rotation previously moved the rider by (134609573, 100137986)
+raw units on the smallest ramp and three times that on the largest.
+All three now produce (17947943, 13351731). Reopen if extending the same
+face moves its witness or changes that carry.
+
+**Verification.** Both profiles passed the raw coverage gate. A separate
+integer projection check matched 552 circle hits at the reported distance
+(−170° through 170° by 5°, both windings, scales 1, 3, 1,000 and 100,000,000).
+Rotate the start and direction with the ramp around (100, −40).
+
+**Cost check.** Against `142a0dd`, eight alternating Release pairs on .NET 10
+x64 (tiering off, 300 warmups then 1,700 calls per case) allocated 0 B in
+warm sweeps. Median thread cycles fell 2.7% on the unit-scale ramp for
+both the circle and the upright length-one capsule. Sweeping the circle
+away from the ramp initially measured 0.7% higher. In 12 repeats of
+4,400 misses between unchanged builds the difference was −0.3% with
+tiering off and −1.1% with tiering on, within control variation. Recheck
+misses if a caller shows a repeatable cost under load.
 
 <a id="fms-issue-048"></a>
 

@@ -358,7 +358,9 @@ internal static partial class WideConvex2dRelations
         Vector2d targetOrigin,
         Fixed64 targetRotation,
         ReadOnlySpan<Vector2d> targetVertexOffsets,
-        Vector2d targetSupportDirection)
+        Vector2d targetSupportDirection,
+        int edge = 0,
+        WideFiniteAxisIntersection.RationalBound320 parameter = default)
     {
         RotationFrame2d targetFrame = new(targetRotation);
         GetDirection(targetSupportDirection, out WideAxis2d axis);
@@ -369,6 +371,13 @@ internal static partial class WideConvex2dRelations
             axis,
             maximum: true,
             out Feature targetFeature);
+        if (!parameter.Denominator.IsZero)
+        {
+            Vector2d start = targetVertexOffsets[edge];
+            Vector2d end = targetVertexOffsets[(edge + 1) % targetVertexOffsets.Length];
+            if (!SupportsSweepPoint(targetFeature, start, end, parameter))
+                return GetProjectedOffset(start, end, parameter.Numerator, parameter.Denominator);
+        }
         _ = TryProjectPointOntoFeature(
             source.Origin,
             new RotationFrame2d(source.Rotation),
@@ -383,6 +392,18 @@ internal static partial class WideConvex2dRelations
             out Vector2d targetContactOffset,
             source.ExactLocalTerm);
         return targetContactOffset;
+    }
+
+    // A rounded normal can find a different parallel face. Before centering
+    // a broadside hit, require the actual vertex or both ends of the hit edge
+    // on the support line. Testing the rounded contact would lose incidence.
+    private static bool SupportsSweepPoint(
+        Feature face, Vector2d start, Vector2d end, in WideFiniteAxisIntersection.RationalBound320 parameter)
+    {
+        if (face.Start == face.End)
+            return false;
+        return (parameter.Numerator.Equals(parameter.Denominator) || Vector2d.OrientationSign(face.Start, face.End, start) == 0)
+            && (parameter.Numerator.IsZero || Vector2d.OrientationSign(face.Start, face.End, end) == 0);
     }
 
     internal static bool ContainsPoint(

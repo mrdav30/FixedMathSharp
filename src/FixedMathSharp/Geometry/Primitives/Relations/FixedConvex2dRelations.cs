@@ -1329,6 +1329,8 @@ public static partial class FixedConvex2dRelations
         distance = default;
         normal = default;
         convexContactOffset = default;
+        int edge = 0;
+        WideFiniteAxisIntersection.RationalBound320 parameter = default;
         for (int i = 0; i < convexVertexOffsets.Length; i++)
         {
             Vector2d start = convexVertexOffsets[i];
@@ -1349,6 +1351,7 @@ public static partial class FixedConvex2dRelations
                     Fixed64.Zero,
                     out Fixed64 candidateDistance,
                     out Vector2d candidateNormal,
+                    out var candidateParameter,
                     authoredDisplacement))
             {
                 // Positive radius preserves the geometric side; a rounded tangent normal's motion dot need not be zero.
@@ -1368,19 +1371,37 @@ public static partial class FixedConvex2dRelations
                 found = true;
                 distance = candidateDistance;
                 normal = candidateNormal;
+                edge = i;
+                parameter = candidateParameter;
             }
         }
 
         if (!found)
             return false;
 
-        if (radius == Fixed64.Zero && WideConvex2dRelations.TryGetSweptCenteredAxisContact(
-                center, axisDirection, axisLength, convexOrigin, convexRotation, convexVertexOffsets,
-                direction, out Vector2d entryNormal, out convexContactOffset))
+        if (radius == Fixed64.Zero)
         {
-            normal = entryNormal;
+            if (WideConvex2dRelations.TryGetSweptCenteredAxisContact(
+                    center, axisDirection, axisLength, convexOrigin, convexRotation, convexVertexOffsets,
+                    direction, out Vector2d entryNormal, out convexContactOffset))
+            {
+                normal = entryNormal;
+                return true;
+            }
+            parameter = default;
+        }
+
+        // The rounded normal can rank one end of a long face above the other.
+        // Only a broadside capsule may need a whole face instead of this point.
+        if (!parameter.Denominator.IsZero && (axisLength == Fixed64.Zero ||
+            !WideFiniteAxisIntersection.GetDot(axisDirection, Vector2d.Zero, normal, Vector2d.Zero).IsZero))
+        {
+            convexContactOffset = WideConvex2dRelations.GetProjectedOffset(
+                convexVertexOffsets[edge], convexVertexOffsets[(edge + 1) % convexVertexOffsets.Length],
+                parameter.Numerator, parameter.Denominator);
             return true;
         }
+
         Vector2d translation = authoredDisplacement
             ? new FixedSegment2d(Vector2d.Zero, direction).GetPointAtDistance(distance, maximumDistance)
             : direction * distance;
@@ -1392,14 +1413,15 @@ public static partial class FixedConvex2dRelations
                 axisLength,
                 radius,
                 -normal);
-        convexContactOffset =
-            WideConvex2dRelations.GetSweptAnchorTargetContactOffset(
+        convexContactOffset = WideConvex2dRelations.GetSweptAnchorTargetContactOffset(
             sourceSupport,
             translation,
             convexOrigin,
             convexRotation,
             convexVertexOffsets,
-            normal);
+            normal,
+            edge,
+            parameter);
         return true;
     }
 

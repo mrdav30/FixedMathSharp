@@ -15,6 +15,8 @@ internal static partial class WideFiniteAxisIntersection
 {
     #region Nested Types
 
+    private enum SweepPoint { MovingCap, TargetStart, TargetEnd }
+
     private readonly struct WideAxis2d
     {
         internal readonly Signed192 StartX;
@@ -58,6 +60,7 @@ internal static partial class WideFiniteAxisIntersection
             axis,
             out distance,
             out normal,
+            out _,
             authoredDisplacement);
     }
 
@@ -75,6 +78,7 @@ internal static partial class WideFiniteAxisIntersection
         Fixed64 targetRadius,
         out Fixed64 distance,
         out Vector2d normal,
+        out RationalBound320 targetParameter,
         bool authoredDisplacement = false)
     {
         GetCenteredAxisEndpoints(center, axis, axisLength, out WideAxis2d mover);
@@ -94,6 +98,7 @@ internal static partial class WideFiniteAxisIntersection
             axis,
             out distance,
             out normal,
+            out targetParameter,
             authoredDisplacement);
     }
 
@@ -139,6 +144,7 @@ internal static partial class WideFiniteAxisIntersection
                 moverEndOffset),
             out distance,
             out normal,
+            out _,
             authoredDisplacement);
     }
 
@@ -169,6 +175,7 @@ internal static partial class WideFiniteAxisIntersection
             axis,
             out distance,
             out normal,
+            out _,
             authoredDisplacement);
     }
 
@@ -182,6 +189,7 @@ internal static partial class WideFiniteAxisIntersection
         Vector2d moverAxis,
         out Fixed64 distance,
         out Vector2d normal,
+        out RationalBound320 targetParameter,
         bool authoredDisplacement)
     {
         Signed192 radius = WideArithmetic.AddSigned192(
@@ -203,38 +211,40 @@ internal static partial class WideFiniteAxisIntersection
         bool found = false;
         distance = default;
         normal = default;
+        targetParameter = default;
         TryKeepEndpointAxisSweep(
             mover.StartX, mover.StartY,
             displacementPerRawX, displacementPerRawY,
             velocityX, velocityY,
-            target, scaledRadius, maximumDistance, pointDenominator, reverseNormal: false,
-            ref found, ref distance, ref normal);
+            target, scaledRadius, maximumDistance, pointDenominator, SweepPoint.MovingCap,
+            ref found, ref distance, ref normal, ref targetParameter);
         TryKeepEndpointAxisSweep(
             mover.EndX, mover.EndY,
             displacementPerRawX, displacementPerRawY,
             velocityX, velocityY,
-            target, scaledRadius, maximumDistance, pointDenominator, reverseNormal: false,
-            ref found, ref distance, ref normal);
+            target, scaledRadius, maximumDistance, pointDenominator, SweepPoint.MovingCap,
+            ref found, ref distance, ref normal, ref targetParameter);
         TryKeepEndpointAxisSweep(
             target.StartX, target.StartY,
             WideArithmetic.SubtractSigned192(default, displacementPerRawX),
             WideArithmetic.SubtractSigned192(default, displacementPerRawY),
             WideArithmetic.SubtractSigned192(default, velocityX),
             WideArithmetic.SubtractSigned192(default, velocityY),
-            mover, scaledRadius, maximumDistance, pointDenominator, reverseNormal: true,
-            ref found, ref distance, ref normal);
+            mover, scaledRadius, maximumDistance, pointDenominator, SweepPoint.TargetStart,
+            ref found, ref distance, ref normal, ref targetParameter);
         TryKeepEndpointAxisSweep(
             target.EndX, target.EndY,
             WideArithmetic.SubtractSigned192(default, displacementPerRawX),
             WideArithmetic.SubtractSigned192(default, displacementPerRawY),
             WideArithmetic.SubtractSigned192(default, velocityX),
             WideArithmetic.SubtractSigned192(default, velocityY),
-            mover, scaledRadius, maximumDistance, pointDenominator, reverseNormal: true,
-            ref found, ref distance, ref normal);
+            mover, scaledRadius, maximumDistance, pointDenominator, SweepPoint.TargetEnd,
+            ref found, ref distance, ref normal, ref targetParameter);
 
         if (AxesIntersect(mover, target) && (!found || distance > Fixed64.Zero))
         {
             distance = Fixed64.Zero;
+            targetParameter = default;
             normal = new Vector2d(-moverAxis.Y, moverAxis.X);
             return true;
         }
@@ -253,10 +263,11 @@ internal static partial class WideFiniteAxisIntersection
         Signed192 scaledRadius,
         Fixed64 maximumDistance,
         Signed192 pointDenominator,
-        bool reverseNormal,
+        SweepPoint point,
         ref bool found,
         ref Fixed64 bestDistance,
-        ref Vector2d bestNormal)
+        ref Vector2d bestNormal,
+        ref RationalBound320 targetParameter)
     {
         bool candidateFound = false;
         Fixed64 candidateDistance = default;
@@ -286,7 +297,8 @@ internal static partial class WideFiniteAxisIntersection
             displacementPerRawY,
             candidateDistance,
             target,
-            pointDenominator);
+            pointDenominator,
+            out targetParameter);
         if (bestNormal == Vector2d.Zero)
         {
             bestNormal = GetAxisSweepFallbackNormal(
@@ -294,8 +306,14 @@ internal static partial class WideFiniteAxisIntersection
                 velocityX,
                 velocityY);
         }
-        if (reverseNormal)
+        if (point != SweepPoint.MovingCap)
+        {
+            // Reverse sweeps project a polygon vertex onto the moving axis.
+            // Its coordinate on the polygon edge is the vertex itself.
+            targetParameter = new RationalBound320(
+                point == SweepPoint.TargetStart ? default : Signed320.One, Signed320.One);
             bestNormal = -bestNormal;
+        }
     }
 
     private static Vector2d GetAxisSweepFallbackNormal(
@@ -469,7 +487,8 @@ internal static partial class WideFiniteAxisIntersection
         Signed192 displacementPerRawY,
         Fixed64 distance,
         WideAxis2d target,
-        Signed192 pointDenominator)
+        Signed192 pointDenominator,
+        out RationalBound320 targetParameter)
     {
         GetPointAtDistance(
             startX,
@@ -494,18 +513,23 @@ internal static partial class WideFiniteAxisIntersection
             deltaY);
         if (projection.Sign <= 0)
         {
+            targetParameter = new RationalBound320(default, Signed320.One);
             return WideNormalization.GetNormalized(
                 WideArithmetic.SubtractSigned192(targetStartX, pointX),
                 WideArithmetic.SubtractSigned192(targetStartY, pointY));
         }
-        if (WideArithmetic.SubtractSigned576(Signed576.ExtendValue(projection),
-                WideArithmetic.MultiplySigned320(deltaSquared, Signed320.ExtendValue(pointDenominator))).Sign >= 0)
+        Signed576 scale = WideArithmetic.MultiplySigned320(deltaSquared, Signed320.ExtendValue(pointDenominator));
+        if (WideArithmetic.SubtractSigned576(Signed576.ExtendValue(projection), scale).Sign >= 0)
         {
+            targetParameter = new RationalBound320(Signed320.One, Signed320.One);
             return WideNormalization.GetNormalized(
                 WideArithmetic.SubtractSigned192(ScaleSweepCoordinate(target.EndX, pointDenominator), pointX),
                 WideArithmetic.SubtractSigned192(ScaleSweepCoordinate(target.EndY, pointDenominator), pointY));
         }
 
+        // Keep the edge fraction before rounding the normal. Even a rotated
+        // edge squared times a raw chord length fits in 320 bits.
+        targetParameter = new RationalBound320(projection, Signed320.NarrowValue(scale));
         Signed576 closestX = WideArithmetic.SubtractSigned576(
             WideArithmetic.AddSigned576(
                 WideArithmetic.MultiplySigned320(

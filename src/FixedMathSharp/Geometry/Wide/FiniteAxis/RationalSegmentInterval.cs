@@ -48,11 +48,7 @@ internal readonly struct RationalSegmentInterval
         Signed320 d = upper ? UpperDenominator : LowerDenominator;
         // Full raw endpoints and a unit Signed320 ratio need fewer than 386
         // coefficient bits; existing Signed576 interpolation preserves them.
-        return new Vector2d(
-            WideConvex2dRelations.GetProjectedOffsetCoordinate(edge.Start.X,
-                WideArithmetic.Difference(edge.End.X, edge.Start.X), n, d),
-            WideConvex2dRelations.GetProjectedOffsetCoordinate(edge.Start.Y,
-                WideArithmetic.Difference(edge.End.Y, edge.Start.Y), n, d));
+        return WideConvex2dRelations.GetProjectedOffset(edge.Start, edge.End, n, d);
     }
 
     /// <summary>
