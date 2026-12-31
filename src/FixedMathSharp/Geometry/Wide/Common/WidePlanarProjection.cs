@@ -82,13 +82,15 @@ internal static partial class WidePlanarProjection
             return true;
         }
 
-        _ = WideFiniteAxisIntersection.TryGetDistanceToCenteredCapsule(
-            circleCenter,
-            projectedCenter,
-            Vector2d.Right,
-            Fixed64.Zero,
-            sphereRadius,
-            out Fixed64 distance);
+        // The square root of an integer squared distance cannot tie at half
+        // a raw unit. Subtracting the integral radius after rounding is exact.
+        // The surface gap can fit even when the distance between centers does not.
+        Fixed64 distance;
+        if (WideGeometry.TryGetDistance(circleCenter, projectedCenter, out Fixed64 centerDistance))
+            distance = centerDistance - sphereRadius;
+        else
+            _ = WideFiniteAxisIntersection.TryGetDistanceToCenteredCapsule(
+                circleCenter, projectedCenter, Vector2d.Right, Fixed64.Zero, sphereRadius, out distance);
 
         Vector2d normal =
             WideNormalization.GetDirection(projectedCenter, circleCenter);

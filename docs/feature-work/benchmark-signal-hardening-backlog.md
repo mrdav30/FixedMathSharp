@@ -27,6 +27,42 @@ No active benchmark signals.
 
 ## Resolved
 
+### Projected sphere distance during synchronized targeting
+
+2026-12-31 · Gravitas GRV-Benchmark-058. A sphere projects to a circle.
+After exact rejection and containment, use the rounded distance between
+centers and subtract the raw radius. An integer squared distance cannot
+have a half-integer square root. Keep the wide capsule calculation when
+the center distance exceeds scalar range. A rounded zero gap alone
+cannot establish containment.
+
+Compare `13911fc0` with this change using the same Gravitas `05ce8445`
+build with the overlap call boundaries from the
+[melee targeting comparison](https://github.com/mrdav30/Gravitas/blob/develop/docs/feature-work/2026-12-21-game-scale-capacity-and-simulation-budgeting-plan.md#melee-targeting).
+Only swap FixedMathSharp in that pair. On Windows x64 i7-9700K, SDK
+10.0.405, runtime 10.0.16, Release, default JIT, run
+`dotnet Gravitas.Benchmarks.dll sustain measure melee-3d 1024`
+and repeat at 512. Set `GRAVITAS_STRATEGY_FRAME_CSV=1`,
+`GRAVITAS_STRATEGY_REHEARSAL_FRAMES=520` and
+`GRAVITAS_STRATEGY_SOAK_CYCLES=16` at 1,024 or `32` at 512.
+
+In two reversed comparisons, median scenario time outside physics
+on strike ticks fell from 11.50 to 8.26 ms at 1,024 and 4.29 to
+3.03 ms at 512. Full-scenario p99 fell from 26.61 to 22.44 ms and
+11.05 to 9.71 ms respectively. Both builds matched ordered work and
+allocated zero recurring bytes after the first encounter. These are
+consumer timings including commands.
+
+In a separate Windows x64 Release probe, call `TryGetSphereRelation`
+with the projected target centered at the origin, radius 0.5, and
+query radius 2 at (1 + i raw units, 0.25). Vary i from 0 to 79,999.
+Warm eight blocks and time seven more per launch. Across four reversed
+pairs, the median of launch medians fell from 1,348 to 336 ns per call.
+Distance checksums matched and both measured zero recurring bytes.
+Reopen if representative targeting
+loses that gain or extreme coordinate spans make the fallback frequent.
+Local captures are under `artifacts/targets-05ce8445/`.
+
 ### Box bounds in aligned and identical frames
 
 2026-12-26 · Gravitas GRV-Benchmark-059. The 128 moving-target tests in a

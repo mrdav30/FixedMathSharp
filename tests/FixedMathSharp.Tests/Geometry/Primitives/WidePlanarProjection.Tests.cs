@@ -58,6 +58,35 @@ public sealed class WidePlanarProjectionTests
     }
 
     [Fact]
+    public void SphereRelation_PreservesWideCenterDistanceAtExactTangency()
+    {
+        // The projected centers are MaxValue + 1 apart.
+        Assert.True(WidePlanarProjection.TryGetSphereRelation(
+            -Vector2d.Right,
+            Fixed64.MaxValue,
+            new Vector3d(Fixed64.MaxValue, Fixed64.Zero, Fixed64.Zero),
+            Fixed64.One,
+            out PlanarProjectionRelation relation));
+
+        Assert.Equal(Fixed64.MaxValue, relation.Distance);
+        Assert.False(relation.IsContained);
+    }
+
+    [Fact]
+    public void SphereRelation_DistinguishesRoundedZeroGapFromContainment()
+    {
+        Fixed64 raw = Fixed64.FromRaw(1);
+        var outside = new Vector2d(Fixed64.One, raw);
+
+        Assert.False(WidePlanarProjection.TryGetSphereRelation(
+            outside, Fixed64.Zero, Vector3d.Zero, Fixed64.One, out _));
+        Assert.True(WidePlanarProjection.TryGetSphereRelation(
+            outside, raw, Vector3d.Zero, Fixed64.One, out PlanarProjectionRelation relation));
+        Assert.Equal(Fixed64.Zero, relation.Distance);
+        Assert.False(relation.IsContained);
+    }
+
+    [Fact]
     public void CapsuleRelation_UsesTheCompleteProjectedAxis()
     {
         Vector3d center = new(
