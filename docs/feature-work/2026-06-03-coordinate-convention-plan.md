@@ -1,12 +1,12 @@
 # Coordinate Convention Battle Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use
-> superpowers:test-driven-development before production or test changes, and use
-> superpowers:verification-before-completion before claiming a phase is
-> complete. Steps use checkbox (`- [ ]`) syntax for tracking.
-
-**Status:** In progress - Phases 1 through 5 implemented; MonoGame adapter
-guidance and full regression follow-ups remain.
+**2027-01-01 · Core and Unity work recorded through Phase 5.**
+FixedMathSharp owns the outstanding Phase 7 review of the implemented
+scope. Reuse the next [core validation](../releasing.md) for overlapping
+checks and record the remaining convention, API and serialization results
+here. Phase 6 stays deferred until a MonoGame consumer needs a concrete
+conversion or package. That adapter work can proceed independently of
+the next core release.
 
 **Goal:** Make FixedMathSharp's coordinate and axis conventions explicit,
 tested, and adapter-friendly without binding the core library to Unity,
@@ -26,18 +26,12 @@ packages and docs.
 
 ## Context
 
-`Vector3d.Forward` currently returns `(0, 0, 1)` and `Vector3d.Backward` returns
-`(0, 0, -1)`. That matches Unity's semantic forward/back directions, but is
-reversed from MonoGame naming. XNA should be treated as legacy context: MonoGame
-is the maintained open-source successor and XNA-compatible target. The repo
-already has broad behavior built around `+Z` forward, including
-`Vector3d.Direction`, `FixedQuaternion.FromDirection`,
-`FixedQuaternion.LookRotation`, `Fixed4x4.CreateLookAt`, `Fixed4x4.CreateWorld`,
-matrix axis extraction, rays, planes, and frustum tests.
-
-The important distinction is that FixedMathSharp should define a deterministic
-math convention, not an engine convention. Engine packages should convert
-between engine semantics and the core convention at boundaries.
+`Vector3d.Forward` returns `(0, 0, 1)` and `Vector3d.Backward` returns
+`(0, 0, -1)`. This orientation underpins `Vector3d.Direction`,
+`FixedQuaternion.FromDirection`, `FixedQuaternion.LookRotation`,
+`Fixed4x4.CreateLookAt`, `Fixed4x4.CreateWorld`, matrix axis extraction,
+rays, planes and frustum tests. Convert between engine semantics and
+the canonical basis at the adapter boundary.
 
 ## Risks To Avoid
 
@@ -77,8 +71,8 @@ between engine semantics and the core convention at boundaries.
 - [x] Add quaternion tests that prove
       `FixedQuaternion.LookRotation(Vector3d.Forward)` is identity and
       `FixedQuaternion.FromDirection(Vector3d.Forward)` is identity.
-- [x] Do not fix known direction-helper bugs in this phase. Track and resolve
-      those through `docs/feature-work/issue-tracker.md`.
+- [x] Track direction-helper fixes separately. Phase 7 records their
+      dispositions and the remaining validation.
 - [x] Add 2D convention tests that distinguish `Vector2d.Forward == (0, 1)` from
       `Vector2d.ForwardDirection(Fixed64.Zero) == Vector2d.Right`.
 - [x] Add `Vector4d` tests only for component-preserving conversion behavior,
@@ -92,28 +86,14 @@ dotnet test tests/FixedMathSharp.Tests/FixedMathSharp.Tests.csproj --configurati
 
 ## Phase 2: Add Engine-Agnostic Convention Types
 
-**Files:**
+**Historical implementation.** Commit `6302ebf` introduced the two-value
+`ForwardAxis` enum (`PositiveZ`, `NegativeZ`) and a stateless
+`CoordinateConvention3d`. The presets provided canonical identity and Z
+inversion, all six directions and conversions in both directions. Phase 4
+replaced the enum. Use the current signed axes for new work.
 
-- Create: `src/FixedMathSharp/Numerics/CoordinateConventions/ForwardAxis.cs`
-- Create:
-  `src/FixedMathSharp/Numerics/CoordinateConventions/CoordinateConvention3d.cs`
-- Create:
-  `tests/FixedMathSharp.Tests/Numerics/CoordinateConventions/CoordinateConvention3d.Tests.cs`
-- Modify: `src/FixedMathSharp/FixedMathSharp.csproj` only if the project uses
-  explicit compile item lists.
-
-- [x] Add a small `ForwardAxis` enum with `PositiveZ` and `NegativeZ`.
-- [x] Add a readonly `CoordinateConvention3d` value type with predefined
-      `PositiveZForward` and `NegativeZForward` instances.
-- [x] Expose `Forward`, `Backward`, `Right`, `Left`, `Up`, and `Down` from the
-      convention type.
-- [x] Add conversion helpers that map direction vectors between a convention and
-      the core canonical convention. The `PositiveZ` convention should be
-      identity; the `NegativeZ` convention should flip `Z`.
-- [x] Keep helpers explicit and stateless. Do not add thread-static, static
-      mutable, or ambient convention state.
-- [x] Add tests proving round trips between `PositiveZForward`,
-      `NegativeZForward`, and canonical vectors.
+The [convention tests](../../tests/FixedMathSharp.Tests/Numerics/CoordinateConventions/CoordinateConvention3d.Tests.cs)
+retain the preset and round-trip cases.
 
 Verification:
 
@@ -123,30 +103,18 @@ dotnet test tests/FixedMathSharp.Tests/FixedMathSharp.Tests.csproj --configurati
 
 ## Phase 3: Clarify Core Documentation And XML Comments
 
-**Files:**
+**Current documentation.** The [README](../../README.md) links to the
+[guides index](../site/guides/index.md), which leads to the
+[coordinate guide](../site/guides/coordinate-conventions.md). Use these
+DocFX sources when reviewing API comments on vectors, quaternions and
+matrices. The earlier wiki link in this phase has been retired.
 
-- Modify: `src/FixedMathSharp/Numerics/Vectors/Vector3d.cs`
-- Modify: `src/FixedMathSharp/Numerics/Vectors/Vector2d.cs`
-- Modify: `src/FixedMathSharp/Numerics/Vectors/Vector4d.cs`
-- Modify: `src/FixedMathSharp/Numerics/Rotations/FixedQuaternion.cs`
-- Modify: `src/FixedMathSharp/Numerics/Matrices/Fixed4x4.cs`
-- Modify: `README.md`
-- Create or modify: `docs/site/guides/coordinate-conventions.md`
-
-- [x] Add XML remark docs that state FixedMathSharp's canonical convention on
-      specific properties or methods.
-- [x] Document that MonoGame uses opposite forward naming and should convert at
-      adapter boundaries. Mention XNA only as legacy context for MonoGame's
-      XNA-compatible API.
-- [x] Document that Unity's forward naming aligns with core `+Z`, but Unity
-      matrix storage and transform semantics still require semantic conversion
-      helpers.
-- [x] Document `Vector2d` as plane math where `Forward == +Y`, and call out that
-      `ForwardDirection(0)` returns `+X` because it is polar angle math.
-- [x] Document `Vector4d` as component and homogeneous-coordinate math, not a
-      type with independent forward/back semantics.
-- [x] Add README links to the coordinate-conventions wiki page without making
-      the README crowded.
+- The 3D basis is `+X` right, `+Y` up and `+Z` forward.
+- `Vector2d.Forward` is `+Y`. The polar helper `ForwardDirection(0)`
+  returns `+X`. `Vector4d` carries components and homogeneous coordinates.
+- Unity names `+Z` forward and MonoGame names `−Z` forward. The guide
+  covers mapping directions and lists adapter checks for transforms,
+  matrices, origins and units. Phase 5 records Unity verification.
 
 Verification:
 
@@ -156,41 +124,23 @@ dotnet build FixedMathSharp.slnx --configuration Debug
 
 ## Phase 4: Generalize 3D Coordinate Convention Helpers
 
-**Files:**
+**Current implementation.** Commit `d3117d8` replaced the original enum
+with [`Axis3d`](../../src/FixedMathSharp/Numerics/CoordinateConventions/Axis3d.cs).
+[`CoordinateConvention3d`](../../src/FixedMathSharp/Numerics/CoordinateConventions/CoordinateConvention3d.cs)
+takes three explicit signed axes. Its `ForwardAxis` property has type
+`Axis3d`. Specifying the right axis preserves orientation choices that
+forward and up alone cannot express.
 
-- Create: `src/FixedMathSharp/Numerics/CoordinateConventions/Axis3d.cs`
-- Modify or remove:
-  `src/FixedMathSharp/Numerics/CoordinateConventions/ForwardAxis.cs`
-- Modify:
-  `src/FixedMathSharp/Numerics/CoordinateConventions/CoordinateConvention3d.cs`
-- Modify:
-  `tests/FixedMathSharp.Tests/Numerics/CoordinateConventions/CoordinateConvention3d.Tests.cs`
-- Modify: `README.md`
-- Modify: `docs/site/guides/coordinate-conventions.md`
+| Preset | Right | Up | Forward |
+| --- | --- | --- | --- |
+| `Canonical` and `PositiveZForward` | +X | +Y | +Z |
+| `NegativeZForward` | +X | +Y | −Z |
+| `XForwardZUp` | +Y | +Z | +X |
 
-- [x] Replace the signed-Z-only `ForwardAxis` model with a signed 3D axis model
-      such as `Axis3d.PositiveX`, `Axis3d.NegativeX`, `Axis3d.PositiveY`,
-      `Axis3d.NegativeY`, `Axis3d.PositiveZ`, and `Axis3d.NegativeZ`.
-- [x] Model `CoordinateConvention3d` as an explicit semantic basis: right axis,
-      up axis, and forward axis. Do not infer the missing right axis from
-      forward/up alone, because MonoGame-style and canonical-style conventions
-      can require different orientation signs.
-- [x] Preserve named presets for FixedMathSharp canonical `+X` right, `+Y` up,
-      `+Z` forward and generic negative-Z-forward `+X` right, `+Y` up, `-Z`
-      forward conventions.
-- [x] Add a generic X-forward/Z-up preset for `+Y` right, `+Z` up, and `+X`
-      forward so Unreal-style adapters can use the core helper without engine
-      names in the runtime API.
-- [x] Add tests for valid and invalid signed axes, duplicate absolute axes,
-      canonical identity mapping, MonoGame-style Z inversion, Unreal-style axis
-      permutation, round trips, equality, and hash behavior.
-- [x] Keep conversion helpers explicit and stateless. Do not add thread-static,
-      static mutable, or ambient convention state.
-- [x] Keep this helper focused on direction and basis component mapping. Matrix
-      storage, transform APIs, projection depth ranges, units, and origins
-      remain adapter responsibilities.
-- [x] Update README and coordinate-conventions docs so MonoGame is presented as
-      the maintained XNA-compatible target, while XNA remains legacy context.
+The tests cover invalid and repeated axes, inversion, permutation,
+round trips, equality and hashing. Conversion remains stateless and
+limited to direction components. See the [adapter checklist](../site/guides/coordinate-conventions.md#adapter-checklist)
+for the responsibilities of a consuming engine.
 
 Verification:
 
@@ -201,7 +151,8 @@ dotnet build FixedMathSharp.slnx --configuration Debug
 
 ## Phase 5: Update Unity Adapter Semantics
 
-**Files:**
+**Historical Unity adapter files.** Paths below refer to the separate
+FixedMathSharp-Unity project at the time of the recorded verification.
 
 - Modify: `Build/Base/Runtime/Extensions/Vector3d.Extensions.cs`
 - Modify: `Build/Base/Runtime/Extensions/Vector2d.Extensions.cs`
@@ -256,38 +207,24 @@ Base/package runtime extension directories had no post-sync drift.
 
 ## Phase 6: Add MonoGame Adapter Guidance Or Package
 
-**Files:**
+**Deferred to a concrete MonoGame consumer.** The [existing example](../site/guides/coordinate-conventions.md#mapping-external-direction-conventions)
+already uses `NegativeZForward` to convert a direction. The original
+discussion of XNA compatibility is historical context. The remaining
+decision is whether a working sample meets the consumer's needs or a
+separate adapter should own these conversions.
 
-- Create or modify only after deciding the separate adapter repo/package shape.
-- Likely docs target: `docs/site/guides/coordinate-conventions.md`
-- Optional package target: a separate `FixedMathSharp-MonoGame` repo and
-  `FixedMathSharp.MonoGame` package, not `src/FixedMathSharp`.
+- [ ] Identify the consumer, supported MonoGame version and adapter owner.
+      Keep engine references outside the core runtime.
+- [ ] Build and run the sample or adapter against that consumer. Verify that
+      MonoGame `Vector3.Forward` and `Backward` map to the corresponding
+      `Vector3d` directions. Round-trip positions with explicit units and
+      origins and verify matrix and quaternion orientation on basis vectors.
+- [ ] If a package is warranted, cover the required vectors, rotations,
+      matrices, boxes, spheres, rays and planes with adapter tests.
+      Record the tested types, revisions, commands and results.
 
-- [ ] Document MonoGame as the maintained XNA-compatible target and XNA as
-      legacy context.
-- [ ] Document MonoGame direction semantics with the
-      `CoordinateConvention3d.NegativeZForward` preset.
-- [ ] Provide sample conversion code that maps positions/directions when
-      crossing between MonoGame semantic space and FixedMathSharp canonical
-      space.
-- [ ] Treat matrices and quaternions as semantic conversions, not blind
-      component copies, unless tests prove equivalence for the selected
-      convention.
-- [ ] Keep any MonoGame/XNA references out of the core runtime types except in
-      docs that explain convention differences.
-- [ ] If a package is created, cover `Microsoft.Xna.Framework.Vector2`,
-      `Vector3`, `Vector4`, `Quaternion`, `Matrix`, `BoundingBox`,
-      `BoundingSphere`, `Ray`, and `Plane` according to measured need and
-      testability.
-- [ ] Add adapter tests proving `Microsoft.Xna.Framework.Vector3.Forward` maps
-      to `Vector3d.Forward`, `Backward` maps to `Vector3d.Backward`, and
-      matrix/quaternion helpers preserve semantic orientation.
-
-Verification:
-
-```bash
-dotnet build FixedMathSharp.slnx --configuration Debug
-```
+A core build alone cannot verify an engine boundary. Repeat the affected
+Phase 7 checks when this work resumes.
 
 ## Phase 7: Full Regression Pass
 
@@ -297,41 +234,41 @@ dotnet build FixedMathSharp.slnx --configuration Debug
 - Review: `tests/FixedMathSharp.Tests/**/*.cs`
 - Review: `README.md`
 - Review: `docs/site/guides/coordinate-conventions.md`
-- Review: Unity package extension files if Phase 5 is included.
+- Review the Unity extensions against the selected DLLs and record the
+  adapter revision separately from the historical Phase 5 run.
 
-- [ ] Run the standard debug workflow.
-- [ ] Run release and lean test configurations.
+- [ ] Run the Debug workflow.
+- [ ] Restore and test Release and ReleaseLean independently.
 - [ ] Search for stale `TODO`, `XNA`, `MonoGame`, `Unreal`, `Unity`, `Forward`,
       `Backward`, `Direction`, and `convention` text that contradicts the
       canonical convention.
-- [ ] Review `docs/feature-work/issue-tracker.md` and confirm known
-      direction-helper issues are either resolved or intentionally deferred.
+- [x] Verified the [recorded dispositions](issue-tracker.md#resolved-issues)
+      on 2027-01-01. FMS-Issue-001 fixed backward quaternion construction
+      in `c02069e`. FMS-Issue-002 corrected `Vector3d.Direction` documentation
+      and added signed-angle tests in `9c288c8`. The profile runs above
+      still need to verify these regressions on the selected revisions.
 - [ ] Confirm no released public API breaking change was introduced unless a
       release note and migration note are prepared.
-- [ ] Confirm serialization layouts are unchanged.
+- [ ] Compare serialization layouts on the selected revisions. Record
+      any intentional compatibility changes and their migration guidance.
 
 Verification:
 
 ```bash
-dotnet restore
+dotnet restore FixedMathSharp.slnx --property:Configuration=Debug
 dotnet build FixedMathSharp.slnx --configuration Debug --no-restore
 dotnet test FixedMathSharp.slnx --configuration Debug
+dotnet restore FixedMathSharp.slnx --property:Configuration=Release
 dotnet test FixedMathSharp.slnx --configuration Release --no-restore
+dotnet restore FixedMathSharp.slnx --property:Configuration=ReleaseLean
 dotnet test FixedMathSharp.slnx --configuration ReleaseLean --no-restore
 rg -n "TODO|Forward|Backward|Direction|convention|XNA|MonoGame|Unreal|Unity" src tests README.md docs
 ```
 
-## Recommended First Implementation Slice
+<a id="recommended-first-implementation-slice"></a>
 
-Start with Phase 1 and the relevant active issues in
-`docs/feature-work/issue-tracker.md`. The guardrail tests should lock down the
-existing convention, while bug fixes such as
-`FixedQuaternion.FromDirection(Vector3d.Backward)` and `Vector3d.Direction`
-documentation/semantics should move through the issue tracker as separate
-implementation slices.
+## Handoff
 
-After that, Phase 2 can introduce the convention abstraction with much lower
-risk, because tests will already prove what must remain stable.
-
-Avoid doing Phase 5 or Phase 6 in the same change as core fixes unless the
-adapter tests are ready. Engine adapters deserve their own review boundary.
+FixedMathSharp can finish Phase 7 for the existing scope independently
+of Phase 6. Write semantic tests first for any new adapter and follow
+the [repository guidance](../../AGENTS.md) for the affected checks.
